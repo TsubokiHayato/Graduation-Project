@@ -23,11 +23,8 @@ void OnoderaScene::Initialize() {
 	player_ = std::make_unique<Player>();
 	player_->Initialize(camera_.get());
 
-	// 装備データ読み込み
-	equipmentDataJson_ = std::make_unique<EquipmentDataJson>();
-	equipmentDataJson_->Load(equipmentData_);
 	// EquipmentManager初期化
-	EquipmentManager::GetInstance()->Initialize(equipmentData_, equipmentDataJson_.get(), camera_.get());
+	EquipmentManager::GetInstance()->Initialize(camera_.get());
 }
 
 // =============================================================================
@@ -39,8 +36,10 @@ void OnoderaScene::Update() {
 	// プレイヤ―更新処理
 	player_->Update();
 
+	// エネルギーデータ取得
+	const PlayerEnergyData& energyData = player_->GetEnergyOutput()->GetEnergyData();
 	// 装備管理更新処理
-	EquipmentManager::GetInstance()->Update(player_->GetEnergyOutput()->GetShieldOutputRate(), player_->GetPlayerObject()->GetPosition());
+	EquipmentManager::GetInstance()->Update(energyData, player_->GetPlayerObject()->GetPosition());
 
 	TextManager::GetInstance()->UpdateAll();
 }
@@ -70,12 +69,9 @@ void OnoderaScene::ImGuiDraw() {
 	player_->DrawImGui();
 	// シールドの見た目の設定は Equipment ウィンドウ（Shield Effect）にある
 
+	// 各装備のパラメータ制御
 	if (ImGui::Begin("Equipment")) {
-		EquipmentManager::GetInstance()->DrawImGui();
-		// 動作確認用のダメージボタン
-		if (ImGui::Button("Test Damage (50)")) {
-			EquipmentManager::GetInstance()->TakeDamage(50.0f, *player_->GetHP(), player_->GetState());
-		}
+		EquipmentManager::GetInstance()->DrawImGui(*player_->GetHP(), player_->GetState());
 	}
 	ImGui::End();
 

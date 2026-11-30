@@ -40,6 +40,9 @@
     <Filter Include="application\Player\Equipment\Shield">
       <UniqueIdentifier>{85348c7e-4a2d-49e7-bddb-390f233510b8}</UniqueIdentifier>
     </Filter>
+    <Filter Include="application\Player\Equipment\Attack">
+      <UniqueIdentifier>{1a7c143c-34a6-488a-aa4d-b0ff9c77dc53}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -131,6 +134,12 @@
     </ClCompile>
     <ClCompile Include="application\Player\Equipment\Shield\Shield.cpp">
       <Filter>application\Player\Equipment\Shield</Filter>
+    </ClCompile>
+    <ClCompile Include="application\Player\Equipment\Attack\AttackMelee.cpp">
+      <Filter>application\Player\Equipment\Attack</Filter>
+    </ClCompile>
+    <ClCompile Include="application\Player\Equipment\Attack\AttackRanged.cpp">
+      <Filter>application\Player\Equipment\Attack</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -231,6 +240,12 @@
     </ClInclude>
     <ClInclude Include="application\Player\Equipment\Shield\Shield.h">
       <Filter>application\Player\Equipment\Shield</Filter>
+    </ClInclude>
+    <ClInclude Include="application\Player\Equipment\Attack\AttackMelee.h">
+      <Filter>application\Player\Equipment\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="application\Player\Equipment\Attack\AttackRanged.h">
+      <Filter>application\Player\Equipment\Attack</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

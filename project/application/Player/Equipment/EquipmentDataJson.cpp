@@ -102,5 +102,41 @@ JsonManager::Json EquipmentDataJson::ToRoundedJson(const EquipmentData& data) {
         static_cast<float>(Round3(data.shield.offset.z))
     };
 
+    // =========================================
+    // 近距離攻撃データ
+    // =========================================
+    const AttackData& meleeAttack = data.melee.attack;
+    json["attack"]["melee"]["attack"]["damage"] = Round3(meleeAttack.damage);
+    json["attack"]["melee"]["attack"]["maxdamage"] = Round3(meleeAttack.maxdamage);
+    json["attack"]["melee"]["attack"]["attackinterval"] = Round3(meleeAttack.attackinterval);
+    json["attack"]["melee"]["attack"]["startupframes"] = meleeAttack.startupframes;
+    json["attack"]["melee"]["attack"]["activeframes"] = meleeAttack.activeframes;
+    json["attack"]["melee"]["attack"]["recoveryframes"] = meleeAttack.recoveryframes;
+
+    json["attack"]["melee"]["offset"] = TuboEngine::Math::Vector3{
+    static_cast<float>(Round3(data.melee.offset.x)),
+    static_cast<float>(Round3(data.melee.offset.y)),
+    static_cast<float>(Round3(data.melee.offset.z))
+    };
+
+    // =========================================
+    // 遠距離攻撃データ
+    // =========================================
+    const AttackData& rangedAttack = data.ranged.attack;
+
+    json["attack"]["ranged"]["attack"]["damage"] = Round3(rangedAttack.damage);
+    json["attack"]["ranged"]["attack"]["maxdamage"] = Round3(rangedAttack.maxdamage);
+    json["attack"]["ranged"]["attack"]["attackinterval"] = Round3(rangedAttack.attackinterval);
+    json["attack"]["ranged"]["attack"]["startupframes"] = rangedAttack.startupframes;
+    json["attack"]["ranged"]["attack"]["activeframes"] = rangedAttack.activeframes;
+    json["attack"]["ranged"]["attack"]["recoveryframes"] = rangedAttack.recoveryframes;
+
+    // Offset
+    json["attack"]["ranged"]["offset"] = TuboEngine::Math::Vector3{
+        static_cast<float>(Round3(data.ranged.offset.x)),
+        static_cast<float>(Round3(data.ranged.offset.y)),
+        static_cast<float>(Round3(data.ranged.offset.z))
+    };
+
     return json;
 }

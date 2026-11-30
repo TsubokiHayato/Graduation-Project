@@ -199,60 +199,55 @@ void PlayerMovement::MoveAroundTarget(float strafe, float forward) {
     object_->SetPosition(pos);
 }
 
+
 // =============================================================================
-//  ImGui（Debug ビルドのみ）
+// ImGui（Debug ビルドのみ）
 // =============================================================================
 void PlayerMovement::DrawImGui(float booster) {
 #ifdef USE_IMGUI
-
-    if (ImGui::CollapsingHeader("Movement", ImGuiTreeNodeFlags_DefaultOpen)) {
-
+    if (ImGui::CollapsingHeader("移動設定", ImGuiTreeNodeFlags_DefaultOpen)) {
         // 現在のブースター出力率
         float boosterPercent = booster * 100.0f;
-
-        ImGui::Text("Booster Output: %.1f%%", boosterPercent);
+        ImGui::Text("ブースター出力率：%.1f%%", boosterPercent);
         // ゲージの色を変更
         ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(80.0f / 255.0f, 210.0f / 255.0f, 120.0f / 255.0f, 1.0f));
         ImGui::ProgressBar(booster, ImVec2(-1.0f, 0.0f));
-
         ImGui::PopStyleColor();
-
         // 最大移動速度（編集可能）
-        ImGui::InputFloat("Max Speed", &movedata_.maxspeed, 0.01f, 0.1f, "%.3f");
+        ImGui::InputFloat("最大移動速度", &movedata_.maxspeed, 0.01f, 0.1f, "%.3f");
         // マイナス値を許可しない
         if (movedata_.maxspeed < 0.0f) {
             movedata_.maxspeed = 0.0f;
         }
         // 現在の移動速度（表示のみ）
         float currentSpeed = CalculateMoveSpeed(booster);
-        ImGui::Text("Current Speed: %.3f", currentSpeed);
-
+        ImGui::Text("現在の移動速度：%.3f", currentSpeed);
         // =========================================
         // ダッシュ状態表示
         // =========================================
         ImGui::Separator();
-        ImGui::Text("Dash Status");
-        // ダッシュ状態（色分け）
+        ImGui::Text("ダッシュ状態");
+
         if (isDashing_) {
-            ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "DASHING");
+            ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "ダッシュ中");
         } else if (dashCooldownTimer_ <= 0.0f) {
-            ImGui::TextColored(ImVec4(0.3f, 0.9f, 0.4f, 1.0f), "DASH READY");
+            ImGui::TextColored(ImVec4(0.3f, 0.9f, 0.4f, 1.0f), "ダッシュ可能");
         } else {
-            ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "COOLDOWN");
+            ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "クールタイム中");
         }
         // ダッシュ中は編集不可
         if (isDashing_) {
             ImGui::BeginDisabled();
         }
-        // ダッシュ距離
-        ImGui::InputFloat("Current Dash Distance", &movedata_.maxdashdistance, 0.1f, 1.0f, "%.2f");
-        // ダッシュ設定時間
-        ImGui::InputFloat("Dash Duration", &movedata_.dashduration, 0.1f, 1.0f, "%.2f");
-        // ダッシュ経過時間（表示のみ）
-        ImGui::Text("Dash Timer: %.2f sec", dashTimer_);
-        // ダッシュクールタイム設定
-        ImGui::InputFloat("Dash Cooldown", &movedata_.dashcooldown, 0.1f, 1.0f, "%.2f");
 
+        // ダッシュ距離
+        ImGui::InputFloat("ダッシュ距離", &movedata_.maxdashdistance, 0.1f, 1.0f, "%.2f");
+        // ダッシュ設定時間
+        ImGui::InputFloat("ダッシュ時間", &movedata_.dashduration, 0.1f, 1.0f, "%.2f");
+        // ダッシュ経過時間（表示のみ）
+        ImGui::Text("ダッシュ経過時間：%.2f 秒", dashTimer_);
+        // ダッシュクールタイム設定
+        ImGui::InputFloat("ダッシュクールタイム", &movedata_.dashcooldown, 0.1f, 1.0f, "%.2f");
         // ダッシュ中の編集制限解除
         if (isDashing_) {
             ImGui::EndDisabled();
@@ -269,15 +264,13 @@ void PlayerMovement::DrawImGui(float booster) {
         if (movedata_.dashcooldown > 0.0f) {
             float cooldownProgress = 1.0f - (dashCooldownTimer_ / movedata_.dashcooldown);
             cooldownProgress = std::clamp(cooldownProgress, 0.0f, 1.0f);
-
-            ImGui::Text("Cooldown Remaining: %.2f sec", dashCooldownTimer_);
+            ImGui::Text("残りクールタイム：%.2f 秒", dashCooldownTimer_);
             ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(1.0f, 0.6f, 0.2f, 1.0f));
-            ImGui::ProgressBar(cooldownProgress, ImVec2(-1.0f, 0.0f), "Cooldown");
-
+            ImGui::ProgressBar(cooldownProgress, ImVec2(-1.0f, 0.0f), "回復状況");
             ImGui::PopStyleColor();
         }
-
     }
+
 #endif
 }
 
