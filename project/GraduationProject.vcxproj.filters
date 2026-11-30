@@ -25,6 +25,9 @@
     <Filter Include="application\scene\Result">
       <UniqueIdentifier>{d3f1a8c6-2b7e-4c59-9a0d-6e4b8f2c1a75}</UniqueIdentifier>
     </Filter>
+    <Filter Include="application\scene\Tutorial">
+      <UniqueIdentifier>{b775bc90-80c5-4f3b-9f02-efe4784fd4e0}</UniqueIdentifier>
+    </Filter>
     <Filter Include="application\scene\Member">
       <UniqueIdentifier>{09b153f7-40cc-41a3-97cc-8cc43ae1aeab}</UniqueIdentifier>
     </Filter>
@@ -88,6 +91,9 @@
     </ClCompile>
     <ClCompile Include="application\scene\Result\ResultScene.cpp">
       <Filter>application\scene\Result</Filter>
+    </ClCompile>
+    <ClCompile Include="application\scene\Tutorial\TutorialScene.cpp">
+      <Filter>application\scene\Tutorial</Filter>
     </ClCompile>
     <ClCompile Include="application\scene\Member\MiyamotoScene.cpp">
       <Filter>application\scene\Member</Filter>
@@ -197,6 +203,9 @@
     </ClInclude>
     <ClInclude Include="application\scene\Result\ResultScene.h">
       <Filter>application\scene\Result</Filter>
+    </ClInclude>
+    <ClInclude Include="application\scene\Tutorial\TutorialScene.h">
+      <Filter>application\scene\Tutorial</Filter>
     </ClInclude>
     <ClInclude Include="application\scene\Member\MiyamotoScene.h">
       <Filter>application\scene\Member</Filter>

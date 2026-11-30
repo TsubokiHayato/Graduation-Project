@@ -31,6 +31,9 @@ public:
 	// 攻撃が自機に当たったときに呼ばれる（引数はダメージ）。シールド軽減は受け取る側で行う
 	using HitCallback = std::function<void(float damage)>;
 
+	// 攻撃の種類（RequestAttack で指定する）
+	enum class AttackType { OmniBomb, LockOnBeam, Barrage, Sweep };
+
 public:
 
 	Boss();
@@ -65,6 +68,24 @@ public:
 
 	// チュートリアル時の速度倍率（1 未満でゆっくり）
 	void SetSpeedScale(float scale) { speedScale_ = scale; }
+
+	// ---- 外からの行動の指示（チュートリアルなど） ----
+
+	// false にすると、攻撃が終わったあと次の攻撃を自分で選ばず待機する（RequestAttack を待つ）
+	void SetAutoAttack(bool enabled) { autoAttack_ = enabled; }
+	bool IsAutoAttack() const { return autoAttack_; }
+
+	// 指定した攻撃を出す。待機中ならすぐ、攻撃中なら今の攻撃が終わってから始める
+	void RequestAttack(AttackType type);
+
+	// 今の攻撃を打ち切って待機に戻す（予約していた攻撃も取り消す）
+	void StopAttack();
+
+	// 待機中か（攻撃していない）
+	bool IsIdle() const { return currentAttack_ == nullptr; }
+
+	// 硬直中か（攻撃のあとの隙）
+	bool IsRecovering() const;
 
 	// ---- 攻撃ステートから使う操作 ----
 
@@ -109,6 +130,9 @@ private:
 
 	// 攻撃ステートの切り替え。
 	void ChangeAttack(BossAttackState* next);
+
+	// 攻撃の種類から攻撃ステートを取得
+	BossAttackState* GetAttack(AttackType type) const;
 
 	//座標・回転・色の適用
 	void ApplyObjectTransform();
@@ -158,6 +182,12 @@ private:
 	float speedScale_ = 1.0f;
 
 	float turnSpeed_ = 1.2f; // 旋回速度（自機の方へ向きを変える速さの上限、ラジアン/秒）
+
+	// false なら攻撃が終わったら待機する（SetAutoAttack）
+	bool autoAttack_ = true;
+
+	// RequestAttack で予約された攻撃（nullptr なら予約なし）
+	BossAttackState* requestedAttack_ = nullptr;
 
 	// デバッグ
 	int deForcedAttackIndex_ = -1; //-1 以外ならその攻撃だけを出す
