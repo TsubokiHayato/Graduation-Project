@@ -148,9 +148,8 @@ void Shield::ApplySettings(const ShieldData& data) {
 // =========================================
 void Shield::DrawImGui() {
 #ifdef USE_IMGUI
-//    ImGui::SeparatorText("Shield");
-    if (ImGui::CollapsingHeader("Shield", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Text("Shield : %.1f / %.1f", data_.shield, effectivemaxshield_);
+    if (ImGui::CollapsingHeader("シールド", ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::Text("シールド耐久値 : %.1f / %.1f", data_.shield, effectivemaxshield_);
         float shieldRate = 0.0f;
         if (effectivemaxshield_ > 0.0f) {
             shieldRate = data_.shield / effectivemaxshield_;
@@ -160,8 +159,8 @@ void Shield::DrawImGui() {
         ImGui::ProgressBar(shieldRate, ImVec2(-1.0f, 0.0f));
         ImGui::PopStyleColor();
 
-        ImGui::Text("Recharge Timer : %.2f", rechargetimer_);
-        ImGui::Text("Recharging : %s", isrecharging_ ? "true" : "false");
+        ImGui::Text("リチャージ経過時間 : %.2f", rechargetimer_);
+        ImGui::Text("リチャージ状態 : %s", isrecharging_ ? "チャージ中" : "待機中");
 
         ImGui::Separator();
 
@@ -174,18 +173,18 @@ void Shield::DrawImGui() {
         bool editing = false;
 
         // シールド耐久値設定    
-        ImGui::DragFloat("Max Shield", &data_.maxshield, 1.0f);
+        ImGui::DragFloat("最大シールド耐久値", &data_.maxshield, 1.0f);
         editing = ImGui::IsItemActive();
-        ImGui::DragFloat("Recharge Delay", &data_.rechargetime, 0.1f);
+        ImGui::DragFloat("リチャージ開始までの時間", &data_.rechargetime, 0.1f);
         editing |= ImGui::IsItemActive();
-        ImGui::DragFloat("Recharge Rate", &data_.rechargerate, 1.0f);
+        ImGui::DragFloat("リチャージ速度", &data_.rechargerate, 1.0f);
         editing |= ImGui::IsItemActive();
 
-        ImGui::SeparatorText("Shield Object");
+        ImGui::SeparatorText("シールドオブジェクト設定");
         // オブジェクト設定
-        ImGui::Checkbox("Display", &data_.isvisible);
+        ImGui::Checkbox("表示する", &data_.isvisible);
         editing |= ImGui::IsItemActive();
-        ImGui::DragFloat3("Shield Offset", &data_.offset.x, 0.01f);
+        ImGui::DragFloat3("表示位置オフセット", &data_.offset.x, 0.01f);
         editing |= ImGui::IsItemActive();
         // =========================================
         // 設定値が変更されたか判定

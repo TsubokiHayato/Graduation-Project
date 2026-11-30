@@ -87,9 +87,8 @@ void AttackRanged::DrawImGui() {
             damageRate = data_.attack.damage / data_.attack.maxdamage;
         }
 
-        // 攻撃ゲージ（赤色）
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(1.0f, 0.25f, 0.25f, 1.0f));
-
+        // 攻撃ゲージ（黄色）        
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(1.0f, 0.75f, 0.2f, 1.0f));
         ImGui::ProgressBar(damageRate, ImVec2(-1.0f, 0.0f));
         ImGui::PopStyleColor();
 

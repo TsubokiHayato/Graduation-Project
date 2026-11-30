@@ -97,14 +97,14 @@ void PlayerHP::ResetHP(PlayerState& state) {
 void PlayerHP::DrawImGui(PlayerState& state) {
 #ifdef USE_IMGUI
 
-    if (ImGui::CollapsingHeader("HP", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("HP設定", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Separator();
         // HP設定
-        ImGui::InputFloat("Max HP", &hpdata_.maxhp, 1.0f, 10.0f, "%.1f");
+        ImGui::InputFloat("最大HP", &hpdata_.maxhp, 1.0f, 10.0f, "%.1f");
         // 最大HPの補正
         hpdata_.maxhp = std::max(0.0f, hpdata_.maxhp);
         // 現在HP
-        ImGui::InputFloat("Current HP", &hpdata_.currenthp, 1.0f, 10.0f, "%.1f");
+        ImGui::InputFloat("現在HP", &hpdata_.currenthp, 1.0f, 10.0f, "%.1f");
         // 現在HPを最大HPの範囲内にする
         hpdata_.currenthp = std::clamp(hpdata_.currenthp, 0.0f, hpdata_.maxhp);
         // HPゲージ
@@ -117,24 +117,24 @@ void PlayerHP::DrawImGui(PlayerState& state) {
         ImGui::PopStyleColor();
 
         // 無敵時間設定
-        ImGui::InputFloat("Invincible Duration", &hpdata_.invincibleduration, 0.1f, 1.0f, "%.2f");
+        ImGui::InputFloat("無敵時間", &hpdata_.invincibleduration, 0.1f, 1.0f, "%.2f");
         hpdata_.invincibleduration = std::max(0.0f, hpdata_.invincibleduration);
         ImGui::Separator();
         // 無敵状態
-        ImGui::Text("Invincible: %s", isInvincible_ ? "YES" : "NO");
+        ImGui::Text("無敵状態 : %s", isInvincible_ ? "YES" : "NO");
         // 無敵時間経過
-        ImGui::Text("Invincible Timer: %.2f sec", invincibleTimer_);
+        ImGui::Text("無敵時間経過 : %.2f sec", invincibleTimer_);
 
         // ダメージ処理
         constexpr float kDamage = 10.0f;
         // 死亡中、または無敵状態ならボタンを無効化
         ImGui::BeginDisabled(state == PlayerState::Dead || isInvincible_);
-        if (ImGui::Button("Take Damage (-10 HP)")) {
+        if (ImGui::Button("ダメージを受ける (-10 HP)")) {
             TakeDamage(kDamage, state);
         }
         ImGui::EndDisabled();
         // HPリセット
-        if (ImGui::Button("Reset HP")) {
+        if (ImGui::Button("HPをリセット")) {
             ResetHP(state);
         }
     }
