@@ -66,8 +66,6 @@ void Player::Draw() {
 void Player::DrawImGui() {
 #ifdef USE_IMGUI
 
-    object_->DrawImGui("プレイヤー");
-
     // 保存ボタン
     if (ImGui::Button("設定を保存")) {
         // エネルギーデータをPlayer側に反映
