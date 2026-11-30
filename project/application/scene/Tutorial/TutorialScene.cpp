@@ -110,8 +110,15 @@ void TutorialScene::Initialize() {
 
 	// ---- ブースター ----
 	booster_ = std::make_unique<PlayerBooster>();
-	booster_->SetMountOffset(0, {0.6f, 0.3f, -1.0f});  // 右
-	booster_->SetMountOffset(1, {-0.6f, 0.3f, -1.0f}); // 左
+	// プレイヤー機のモデル。読めたら、噴射の位置を背中の噴射口に合わせる（コーンのノズルは描かない）
+	if (playerMech_.Initialize(camera_->GetCamera())) {
+		booster_->SetMountOffset(0, PlayerMech::kBoosterMountRight);
+		booster_->SetMountOffset(1, PlayerMech::kBoosterMountLeft);
+		booster_->SetNozzleScale({0.15f, 0.2f, 0.15f});
+	} else {
+		booster_->SetMountOffset(0, {0.6f, 0.3f, -1.0f});  // 右
+		booster_->SetMountOffset(1, {-0.6f, 0.3f, -1.0f}); // 左
+	}
 	booster_->Initialize(player_->GetPlayerObject(), camera_->GetCamera());
 	booster_->SetGroundHeight(kGroundHeight);
 
@@ -219,6 +226,13 @@ void TutorialScene::UpdateCharacters(float dt) {
 	playerRotate.y = booster_->GetYaw();
 	playerObject->SetRotation(playerRotate);
 	playerObject->Update();
+
+	// プレイヤー機の見た目（足元の位置と向き、出力配分で発光の強さを変える）
+	{
+		Math::Vector3 foot = playerObject->GetPosition();
+		foot.y -= kPlayerHalfHeight;
+		playerMech_.Update(dt, foot, playerRotate.y, player_->GetEnergyOutput()->GetEnergyData(), player_->GetMovement()->IsDashing());
+	}
 
 	const PlayerEnergyData& energy = player_->GetEnergyOutput()->GetEnergyData();
 	EquipmentManager::GetInstance()->Update(energy, playerObject->GetPosition());
@@ -422,8 +436,12 @@ void TutorialScene::UpdateTextVisual() {
 void TutorialScene::Object3DDraw() {
 	terrain_->Draw();
 	boss_->Draw();
-	player_->Draw();
-	booster_->Draw();
+	if (playerMech_.IsLoaded()) {
+		playerMech_.Draw();
+	} else {
+		player_->Draw();
+		booster_->Draw(); // コーンのノズル（モデルには噴射口が付いているので、読めたときは描かない）
+	}
 	EquipmentManager::GetInstance()->Draw(); // シールド（プレイヤーを包むので後に描く）
 }
 
@@ -486,6 +504,10 @@ void TutorialScene::ImGuiDraw() {
 	camera_->DrawImGui();
 	TuboEngine::Editor::Inspect("terrain", terrain_.get());
 	player_->DrawImGui();
+	if (ImGui::Begin("Player Mech")) {
+		playerMech_.DrawImGui();
+	}
+	ImGui::End();
 	boss_->DrawImGui();
 
 	ImGui::Begin("Booster");

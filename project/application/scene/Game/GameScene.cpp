@@ -69,6 +69,7 @@ void GameScene::Initialize() {
 	terrain_->SetCamera(camera_->GetCamera());
 	terrain_->SetPosition({0.0f, kGroundHeight, 0.0f});
 	terrain_->SetScale({stageRadius_, 1.0f, stageRadius_});
+	ApplyLight();
 
 	// ---- プレイヤー（Onodera） ----
 	player_ = std::make_unique<Player>();
@@ -86,13 +87,21 @@ void GameScene::Initialize() {
 
 	// ---- ブースター（Tsuboki） ----
 	booster_ = std::make_unique<PlayerBooster>();
-	booster_->SetMountOffset(0, {0.6f, 0.3f, -1.0f});  // 右
-	booster_->SetMountOffset(1, {-0.6f, 0.3f, -1.0f}); // 左
+	// プレイヤー機のモデル。読めたら、噴射の位置を背中の噴射口に合わせる（コーンのノズルは描かない）
+	if (playerMech_.Initialize(camera_->GetCamera())) {
+		booster_->SetMountOffset(0, PlayerMech::kBoosterMountRight);
+		booster_->SetMountOffset(1, PlayerMech::kBoosterMountLeft);
+		booster_->SetNozzleScale({0.15f, 0.2f, 0.15f});
+	} else {
+		booster_->SetMountOffset(0, {0.6f, 0.3f, -1.0f});  // 右
+		booster_->SetMountOffset(1, {-0.6f, 0.3f, -1.0f}); // 左
+	}
 	booster_->Initialize(player_->GetPlayerObject(), camera_->GetCamera());
 	booster_->SetGroundHeight(kGroundHeight);
 
 	// ---- ボス（Nagai） ----
 	boss_ = std::make_unique<Boss>();
+	boss_->SetAutoAttack(false); // 攻撃は登場演出が終わってから始める（StartIntro / UpdateBossStart）
 	boss_->Initialize(camera_->GetCamera(), {0.0f, kGroundHeight, 0.0f});
 	boss_->SetStageRadius(stageRadius_);
 	boss_->SetHitCallback([this](float damage) { OnBossHit(damage); });
@@ -116,7 +125,52 @@ void GameScene::Initialize() {
 	camera_->AddTarget("boss", [this] { return boss_->GetObject3d()->GetPosition(); });
 	camera_->SetTarget("player", 0.0f);
 	camera_->SetViewMode(TuboEngine::UniversalCamera::ViewMode::Behind, 0.0f);
+
+	// ---- ボスの登場演出 ----
+	intro_.Initialize(camera_.get(), boss_.get());
+	waitingBossStart_ = false;
+	if (sIntroEnabled_) {
+		StartIntro();
+	} else {
+		boss_->SetAutoAttack(true);
+	}
+
 	camera_->Update(0.0f);
+}
+
+// =============================================================================
+//  ライト
+// =============================================================================
+void GameScene::ApplyLight() {
+	// 平行光源は全 Object3d で共有なので、どのオブジェクトから設定しても同じ
+	const float length = sunDirection_.Length();
+	const Math::Vector3 direction = length > 0.0001f ? sunDirection_ / length : Math::Vector3{0.0f, -1.0f, 0.0f};
+	terrain_->SetLightDirection(direction);
+	terrain_->SetLightIntensity(sunIntensity_);
+	// 地面は照り返し無し（0: 平行光源の拡散反射のみ）。ボス・自機は従来どおり Phong（1）で立体感を出す
+	terrain_->SetLightType(terrainSpecular_ ? 1 : 0);
+}
+
+// =============================================================================
+//  ボスの登場演出
+// =============================================================================
+void GameScene::StartIntro() {
+	boss_->StopAttack();
+	boss_->SetAutoAttack(false);
+	intro_.Start(player_->GetPlayerObject()->GetPosition());
+	waitingBossStart_ = true;
+	bossStartTimer_ = 0.0f;
+}
+
+void GameScene::UpdateBossStart(float dt) {
+	if (!waitingBossStart_ || intro_.IsControlLocked()) {
+		return;
+	}
+	bossStartTimer_ += dt;
+	if (bossStartTimer_ >= bossStartDelaySec_) {
+		boss_->SetAutoAttack(true);
+		waitingBossStart_ = false;
+	}
 }
 
 // =============================================================================
@@ -125,8 +179,13 @@ void GameScene::Initialize() {
 void GameScene::Update() {
 	const float dt = TuboEngine::Time::DeltaTime();
 
-	// ---- Q でボスにロックオン切り替え（ゼルダの注目） ----
-	if (Input::GetInstance()->TriggerKey(DIK_Q)) {
+	// ---- ボスの登場演出（カメラとボスの姿を動かすので、それぞれの Update より前） ----
+	intro_.Update(dt);
+	const bool introLocked = intro_.IsControlLocked();
+	UpdateBossStart(dt);
+
+	// ---- Q でボスにロックオン切り替え（ゼルダの注目）。演出中は受け付けない ----
+	if (!introLocked && Input::GetInstance()->TriggerKey(DIK_Q)) {
 		if (camera_->IsLockedOn()) {
 			camera_->ClearLockOn();
 		} else {
@@ -143,8 +202,10 @@ void GameScene::Update() {
 		booster_->ClearFaceTarget();
 	}
 
-	// ---- プレイヤー（WASD 移動 / Space ダッシュ） ----
-	player_->Update();
+	// ---- プレイヤー（WASD 移動 / Space ダッシュ）。演出中は操作させない ----
+	if (!introLocked) {
+		player_->Update();
+	}
 	ClampPlayerToStage();
 
 	// ブースター：出力はエネルギー配分、ダッシュ開始の瞬間にバースト
@@ -155,6 +216,13 @@ void GameScene::Update() {
 	playerRotate.y = booster_->GetYaw();
 	playerObject->SetRotation(playerRotate);
 	playerObject->Update();
+
+	// プレイヤー機の見た目（足元の位置と向き、出力配分で発光の強さを変える）
+	{
+		Math::Vector3 foot = playerObject->GetPosition();
+		foot.y -= kPlayerHalfHeight;
+		playerMech_.Update(dt, foot, playerRotate.y, player_->GetEnergyOutput()->GetEnergyData(), player_->GetMovement()->IsDashing());
+	}
 
 	// エネルギーデータ取得
 	const PlayerEnergyData& energyData = player_->GetEnergyOutput()->GetEnergyData();
@@ -310,13 +378,20 @@ void GameScene::Object3DDraw() {
 	terrain_->Draw();
 	warningRenderer_.Draw(); // 地面に貼る警告範囲
 	boss_->Draw();
-	player_->Draw();
-	booster_->Draw();
+	if (playerMech_.IsLoaded()) {
+		playerMech_.Draw();
+	} else {
+		player_->Draw();
+		booster_->Draw(); // コーンのノズル（モデルには噴射口が付いているので、読めたときは描かない）
+	}
 	EquipmentManager::GetInstance()->Draw(); // シールド（プレイヤーを包むので後に描く）
 }
 
 void GameScene::SpriteDraw() {
-	reticle_.Draw();
+	// レティクルは登場演出で自機の後ろへ戻ってから出す
+	if (intro_.IsHudVisible()) {
+		reticle_.Draw();
+	}
 	TextManager::GetInstance()->DrawAll();
 	fadeScreen_->Draw(); // 一番手前
 }
@@ -332,14 +407,12 @@ void GameScene::ImGuiDraw() {
 #ifdef USE_IMGUI
 	camera_->DrawImGui();
 	TuboEngine::Editor::Inspect("terrain", terrain_.get());
-	// プレイヤ―オブジェクトのimgui
-	player_->GetPlayerObject()->DrawImGui("Player");
-	// プレイヤ―の各パラメータ制御
-	if (ImGui::Begin("PlayerParameter")) {
-		player_->DrawImGui();
+
+	player_->DrawImGui();
+	if (ImGui::Begin("Player Mech")) {
+		playerMech_.DrawImGui();
 	}
 	ImGui::End();
-
 	boss_->DrawImGui();
 
 	ImGui::Begin("Booster");
@@ -371,6 +444,32 @@ void GameScene::ImGuiDraw() {
 		ImGui::Text("Last damage : %.1f", lastDamage_);
 		if (player_->GetState() == PlayerState::Dead) {
 			ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "DEAD（Player ウィンドウの Reset HP で復帰）");
+		}
+
+		if (ImGui::CollapsingHeader("Light (太陽)")) {
+			bool changed = ImGui::DragFloat3("向き", &sunDirection_.x, 0.02f, -1.0f, 1.0f);
+			changed |= ImGui::DragFloat("強さ", &sunIntensity_, 0.01f, 0.0f, 5.0f);
+			changed |= ImGui::Checkbox("地面の照り返し", &terrainSpecular_);
+			if (changed) {
+				ApplyLight();
+			}
+			ImGui::TextDisabled("y を -1 に近づけるほど真上から。真上だと上から見たときに照り返しがボスに重なる");
+		}
+
+		if (ImGui::CollapsingHeader("Boss Intro (登場演出)", ImGuiTreeNodeFlags_DefaultOpen)) {
+			ImGui::Checkbox("シーン開始時に再生", &sIntroEnabled_);
+			if (ImGui::Button("最初から再生")) {
+				StartIntro();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("スキップ")) {
+				intro_.Skip();
+			}
+			ImGui::DragFloat("ボスが攻撃を始めるまで (s)", &bossStartDelaySec_, 0.05f, 0.0f, 10.0f);
+			if (waitingBossStart_) {
+				ImGui::Text("ボスの攻撃開始待ち");
+			}
+			intro_.DrawImGui();
 		}
 
 		if (ImGui::CollapsingHeader("Game Loop", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -429,6 +528,9 @@ void GameScene::ImGuiDraw() {
 //  Finalize
 // =============================================================================
 void GameScene::Finalize() {
+	// 平行光源は全シーンで共有なので、エンジンの初期値（真下・強さ 1）へ戻しておく
+	terrain_->SetLightDirection({0.0f, -1.0f, 0.0f});
+	terrain_->SetLightIntensity(1.0f);
 	TextManager::GetInstance()->ClearAllTexts();
 	TextManager::GetInstance()->ClearAllSprites();
 	// EquipmentManager はシングルトンでシーンを越えて生存するため、退場時に片付ける

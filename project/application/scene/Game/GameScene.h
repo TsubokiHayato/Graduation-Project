@@ -5,6 +5,7 @@
 #include "Object3d.h"
 #include "Player/Player.h"
 #include "Player/PlayerBooster.h"
+#include "Player/PlayerMech.h"
 #include "../../Boss/Boss.h"
 #include "BossWarning.h"
 #include "BossWarningRenderer.h"
@@ -12,6 +13,7 @@
 #include "Player/Equipment/EquipmentDataJson.h"
 #include "../Result/ResultScene.h"
 #include "FadeScreen.h"
+#include "BossIntro.h"
 #include <memory>
 
 // =============================================================================
@@ -22,6 +24,9 @@
 //   - Nagai    : Boss（4 種の攻撃。当たったらシールド配分で軽減してダメージ）
 //   - Miyamoto : 地形（terrain）とステージの円形の移動範囲
 //   - Satou    : 攻撃予兆（Warning / WarningRenderer）。現状はボス攻撃と未接続のため ImGui から発動
+//
+//  ボスの登場演出（BossIntro）: シーン開始時に再生。演出中は自機の操作とボスの攻撃を止め、
+//  終わってから少し待ってボスが攻撃を始める。ImGui の「Game」ウィンドウで再生の ON/OFF・再生し直しができる。
 //
 //  ゲームループ: 自機の HP が 0 → 敗北 / ボス撃破 → 勝利 で ResultScene へ進み、そこからタイトルへ戻る。
 //  確認用に ImGui の「Game」ウィンドウでループを OFF にでき、OFF の間は勝敗が付いてもステージに残る
@@ -45,6 +50,12 @@ private:
 	void OnBossHit(float damage);
 	// 予兆のテスト（Satou）。ボス中心から自機へ向けた形状で発動し、判定が出た瞬間に当たっていればダメージ
 	void UpdateWarning(float dt);
+	// ボスの登場演出を最初から再生する（ボスの攻撃は演出が終わるまで止める）
+	void StartIntro();
+	// 演出が終わってから、少し待ってボスの攻撃を始める
+	void UpdateBossStart(float dt);
+	// 平行光源（太陽）と地面の反射の設定を反映する。平行光源は全 Object3d で共有なので、退場時に元へ戻す
+	void ApplyLight();
 
 	// ---- ゲームループ ----
 	// 勝敗を確認し、付いていれば終了処理を始める（ループ OFF のときは何もしない）
@@ -67,9 +78,23 @@ private:
 	// ---- プレイヤー（Onodera） + ブースター（Tsuboki） ----
 	std::unique_ptr<Player> player_;
 	std::unique_ptr<PlayerBooster> booster_;
+	PlayerMech playerMech_; // プレイヤー機の見た目（読めたら block の代わりに描く）
 
 	// ---- ボス（Nagai） ----
 	std::unique_ptr<Boss> boss_;
+
+	// ---- ボスの登場演出 ----
+	BossIntro intro_;
+	static inline bool sIntroEnabled_ = true; // false: シーン開始時に演出を再生しない（確認用）
+	bool waitingBossStart_ = false;           // 演出が終わってボスが攻撃を始めるのを待っている
+	float bossStartTimer_ = 0.0f;             // 操作開始からの経過（秒）
+	float bossStartDelaySec_ = 1.5f;          // 操作開始からボスが攻撃を始めるまで（いきなり当たらないように）
+
+	// ---- ライト（平行光源＝太陽） ----
+	// 真下向き（エンジンの初期値）だと、真上から見たとき地面の照り返しがボスに重なるので斜めから当てる
+	TuboEngine::Math::Vector3 sunDirection_ = {-0.6f, -1.0f, 0.6f}; // 光の進む向き（ApplyLight で正規化）
+	float sunIntensity_ = 1.1f;
+	bool terrainSpecular_ = false; // 地面の照り返し（Phong の鏡面反射）を出すか
 
 	// ---- 攻撃予兆（Satou） ----
 	BossHit::Warning warning_;

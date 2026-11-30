@@ -4,6 +4,7 @@
 #include "Vector4.h"
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace TuboEngine {
@@ -14,9 +15,12 @@ class BossAttackOmniBomb;
 class BossAttackLockOnBeam;
 class BossAttackBarrage;
 class BossAttackSweep;
+class MechModel;
 
 // =============================================================================
 //  Boss
+//  見た目は機体モデル（Resources/Models/mech_boss、MechModel）。攻撃の段階に合わせてアニメーションを切り替える。
+//  当たり判定やカメラの注視に使う位置は、今までどおり非表示の object_（block）が持つ。
 //  仕様書「4. ボス」のボス本体。
 //  見た目のオブジェクト（block）を持ち、攻撃の選択と攻撃ステートの切り替えを行う。
 //  各攻撃の動き（予兆 → 攻撃 → 硬直）は BossAttackState の派生クラスに分けている。
@@ -87,6 +91,20 @@ public:
 	// 硬直中か（攻撃のあとの隙）
 	bool IsRecovering() const;
 
+	// ---- 機体モデルを外から動かす（登場演出など。攻撃していない間だけ効く） ----
+
+	// 機体モデルが読めたか（false のときは block で表示している）
+	bool HasModel() const { return model_ != nullptr; }
+
+	// 待機中に Idle の代わりに再生するアニメーション（speed 0 でその姿勢のまま止める）
+	void SetModelOverride(const std::string& clip, float blendTime, bool loop, float speed);
+
+	// SetModelOverride をやめて Idle に戻す
+	void ClearModelOverride(float blendTime);
+
+	// 発光部品（目・コア・排気）の明るさの倍率（1 で通常）
+	void SetModelGlow(float scale) { modelGlowScale_ = scale; }
+
 	// ---- 攻撃ステートから使う操作 ----
 
 	// 予備動作によるY軸の移動などで使用
@@ -137,14 +155,29 @@ private:
 	//座標・回転・色の適用
 	void ApplyObjectTransform();
 
+	// 機体モデル：攻撃の段階に合わせてアニメーションを選び、位置・向き・色を反映する
+	void UpdateModel(float deltaTime);
+
 private:
 
-	// ボスのオブジェクト
+	// ボスのオブジェクト（位置の基準。モデルが読めたときは描画しない）
 	std::unique_ptr<TuboEngine::Object3d> object_;
+
+	// 機体モデル（読めなかったときは nullptr で、object_ を描く）
+	std::unique_ptr<MechModel> model_;
+	float modelTintStrength_ = 0.6f; // 攻撃ステートの色（警告色など）をモデルにどれだけ乗せるか
+	float modelBlendTime_ = 0.15f;   // アニメーションを切り替えるときに混ぜる時間（秒）
+
+	// SetModelOverride（空なら Idle）
+	std::string modelOverrideClip_;
+	float modelOverrideBlend_ = 0.15f;
+	bool modelOverrideLoop_ = true;
+	float modelOverrideSpeed_ = 1.0f;
+	float modelGlowScale_ = 1.0f;
 
 	TuboEngine::Math::Vector3 center_ = {0.0f, 0.0f, 0.0f};      // ステージ中央（ボスの基準位置）
 
-	float baseHeight_ = 1.0f;                                    // 通常時の高さ（ブロックが地面に乗る高さ）
+	float baseHeight_ = 4.0f;                                    // object_ の高さ（カメラの注視点。モデルの背中のコアの高さ 4m）
 
 	float height_ = 0.0f;                                        // 基準からの上昇量
 

@@ -45,6 +45,8 @@ public:
 	bool IsFinished() const { return step_ == Step::Finished; }
 	Step GetStep() const { return step_; }
 	float GetStepTimer() const { return stepTimer_; }
+	// 今の段階の長さ（秒）。モデルのアニメーションをこの長さに合わせて伸び縮みさせる
+	float GetCurrentStepDuration() const { return GetStepDuration(step_); }
 	CommonParams& GetCommonParams() { return common_; }
 
 protected:

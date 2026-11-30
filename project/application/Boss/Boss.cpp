@@ -5,6 +5,8 @@
 #include "BossAttackState.h"
 #include "BossAttackSweep.h"
 #include "Camera.h"
+#include "Mech/MechModel.h"
+#include <string>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -26,6 +28,12 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 	object_->Initialize("block/block.obj");
 	object_->SetCamera(camera);
 	object_->SetScale({1.0f, 1.0f, 1.0f});
+
+	// 機体モデル（三面図どおりの大きさ。原点は機体中心の真下の地面）
+	model_ = std::make_unique<MechModel>();
+	if (!model_->Initialize("mech_boss", camera)) {
+		model_.reset();
+	}
 
 	center_ = center;
 	height_ = 0.0f;
@@ -92,11 +100,126 @@ void Boss::Update(float deltaTime) {
 
 	//オブジェクトの更新
 	object_->Update();
+
+	UpdateModel(dt);
 }
 
 void Boss::Draw() {
 
-	object_->Draw();
+	if (model_) {
+
+		model_->Draw();
+
+	} else {
+
+		object_->Draw();
+	}
+}
+
+// =============================================================================
+//  機体モデル
+//  攻撃ごとのアニメーション（絵コンテ「ボス攻撃アニメーション」）
+//    <攻撃>_Telegraph（予兆）→ <攻撃>_Attack（攻撃）→ Recovery（硬直、ループ）。攻撃していないときは Idle
+//    予兆・攻撃は、その段階の長さにぴったり収まるよう再生速度を変える（チュートリアルの速度倍率もそのまま効く）
+//    弾幕の攻撃は 1 秒の動きをくり返す
+// =============================================================================
+void Boss::UpdateModel(float deltaTime) {
+
+	if (!model_) {
+
+		return;
+	}
+
+	std::string clip = "Idle";
+
+	bool loop = true;
+
+	float speed = 1.0f;
+
+	// 待機中は、外から指定されたアニメーション（登場演出など）があればそれを再生する。
+	// 混ぜる時間は SetModelOverride / ClearModelOverride で渡されたもの
+	float blendTime = modelOverrideBlend_;
+
+	if (!modelOverrideClip_.empty()) {
+
+		clip = modelOverrideClip_;
+
+		loop = modelOverrideLoop_;
+
+		speed = modelOverrideSpeed_;
+	}
+
+	const bool attacking = currentAttack_ && !currentAttack_->IsFinished();
+
+	if (attacking) {
+
+		const char* prefix = currentAttack_ == omniBomb_.get()     ? "Bomb"
+		                     : currentAttack_ == lockOnBeam_.get() ? "Beam"
+		                     : currentAttack_ == barrage_.get()    ? "Barrage"
+		                                                           : "Sweep";
+
+		const float stepDuration = currentAttack_->GetCurrentStepDuration();
+
+		loop = true;
+
+		speed = 1.0f;
+
+		blendTime = modelBlendTime_;
+
+		switch (currentAttack_->GetStep()) {
+		case BossAttackState::Step::Telegraph:
+			clip = std::string(prefix) + "_Telegraph";
+			loop = false;
+			break;
+		case BossAttackState::Step::Attack:
+			clip = std::string(prefix) + "_Attack";
+			loop = (currentAttack_ == barrage_.get()); // 弾幕は 1 秒の動きをくり返す
+			break;
+		case BossAttackState::Step::Recovery:
+			clip = "Recovery";
+			break;
+		default:
+			break;
+		}
+
+		// 1 回だけ再生するものは、段階の長さに合わせて伸び縮みさせる
+		if (!loop && stepDuration > 0.0f) {
+
+			speed = model_->GetDuration(clip) / stepDuration;
+		}
+	}
+
+	model_->Play(clip, blendTime, loop);
+
+	model_->SetSpeed(speed);
+
+	// 硬直中は背中のコアを 0.25 秒ごとに点滅させる（背後から攻撃できる合図）
+	if (attacking && currentAttack_->GetStep() == BossAttackState::Step::Recovery) {
+
+		const bool on = std::fmod(currentAttack_->GetStepTimer(), 0.5f) < 0.25f;
+
+		model_->SetMaterialBrightness("Glow_Core", (on ? 1.6f : 0.3f) * modelGlowScale_);
+
+	} else {
+
+		model_->SetMaterialBrightness("Glow_Core", modelGlowScale_);
+	}
+
+	model_->SetMaterialBrightness("Glow_Eye", modelGlowScale_);
+
+	model_->SetMaterialBrightness("Glow_Vent", modelGlowScale_);
+
+	// 位置：攻撃中の上下はアニメーションに任せる（登場演出などで外から動かす高さだけ反映する）
+	model_->SetPosition({center_.x, center_.y + (attacking ? 0.0f : height_), center_.z});
+
+	model_->SetYaw(yaw_);
+
+	// 色：攻撃ステートの色（警告色など）を少しだけ乗せる
+	const float k = modelTintStrength_;
+
+	model_->SetTint({1.0f + (color_.x - 1.0f) * k, 1.0f + (color_.y - 1.0f) * k, 1.0f + (color_.z - 1.0f) * k, 1.0f});
+
+	model_->Update(deltaTime);
 }
 
 // =============================================================================
@@ -178,6 +301,28 @@ void Boss::StopAttack() {
 	ApplyObjectTransform();
 }
 
+void Boss::SetModelOverride(const std::string& clip, float blendTime, bool loop, float speed) {
+
+	modelOverrideClip_ = clip;
+
+	modelOverrideBlend_ = blendTime;
+
+	modelOverrideLoop_ = loop;
+
+	modelOverrideSpeed_ = speed;
+}
+
+void Boss::ClearModelOverride(float blendTime) {
+
+	modelOverrideClip_.clear();
+
+	modelOverrideBlend_ = blendTime;
+
+	modelOverrideLoop_ = true;
+
+	modelOverrideSpeed_ = 1.0f;
+}
+
 bool Boss::IsRecovering() const {
 
 	return currentAttack_ && currentAttack_->GetStep() == BossAttackState::Step::Recovery;
@@ -237,6 +382,23 @@ void Boss::DrawImGui() {
 #ifdef USE_IMGUI
 
 	object_->DrawImGui("3D Object : Boss");
+
+	if (model_ && ImGui::Begin("Boss")) {
+
+		if (ImGui::CollapsingHeader("Model (機体モデル)")) {
+
+			model_->DrawImGui("Boss");
+
+			ImGui::SliderFloat("警告色の乗り具合", &modelTintStrength_, 0.0f, 1.0f);
+
+			ImGui::DragFloat("切り替えの混ぜ時間", &modelBlendTime_, 0.01f, 0.0f, 1.0f);
+		}
+	}
+
+	if (model_) {
+
+		ImGui::End();
+	}
 
 	if (!ImGui::Begin("Boss")) {
 
