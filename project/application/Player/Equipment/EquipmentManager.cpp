@@ -126,7 +126,7 @@ void EquipmentManager::DrawImGui(PlayerHP& hp, PlayerState& state) {
     // 各装備の設定
     ImGui::Begin("Equipment");
     // 設定編集中、またはデータ未初期化の場合はSave・Resetを禁止
-    bool disabled = shield_.IsEditing() || dataJson_ == nullptr;
+    bool disabled = shield_.IsEditing() || attackmelee_ .IsEditing() || dataJson_ == nullptr;
 
     // シールド設定
     shield_.DrawImGui();    

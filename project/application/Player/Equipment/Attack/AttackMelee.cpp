@@ -19,9 +19,6 @@ void AttackMelee::Initialize(const MeleeAttackData& data, TuboEngine::Camera* ca
     data_.attack.state = AttackState::None;
     effectivemaxdamage_ = 0.0f;
     isediting_ = false;
-    data_.offset.x = 2.0f;
-  //  data_.offset.y = 0.0f;
-  //  data_.offset.z = 0.0f;
 }
 
 // =============================================================================
