@@ -11,6 +11,7 @@
 #include "Member/TsubokiScene.h"
 #include "Member/MiyamotoScene.h"
 #include "Game/GameScene.h"
+#include "Result/ResultScene.h"
 
 #include <memory>
 
@@ -30,4 +31,7 @@ void RegisterGameScenes() {
 
 	// 統合シーン（全員の作業をまとめたもの）
 	sm->RegisterScene(GAME, [] { return std::make_unique<GameScene>(); }, "Game");
+
+	// リザルト（勝敗を表示してタイトルへ戻る）
+	sm->RegisterScene(RESULT, [] { return std::make_unique<ResultScene>(); }, "Result");
 }

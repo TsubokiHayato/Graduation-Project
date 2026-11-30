@@ -6,6 +6,9 @@
 #include "EditorObjects.h"
 #include "WinApp.h"
 #include "Player/Equipment/EquipmentManager.h"
+#include "SceneManager.h"
+#include "GameScenes.h"
+#include "JsonManager.h"
 #include <algorithm>
 #include <cmath>
 #ifdef USE_IMGUI
@@ -19,6 +22,8 @@ namespace {
 constexpr float kGroundHeight = 0.0f;
 // プレイヤー（block.obj は 2x2x2 の箱）の中心から足元までの高さ
 constexpr float kPlayerHalfHeight = 1.0f;
+// ゲームループの ON/OFF を保存するファイル
+const char* const kGameLoopJsonPath = "Resources/GameLoop.json";
 
 // ステージの縁をラインで描く（Nagai シーンより）
 void DrawStageCircle(float radius, const Math::Vector4& color) {
@@ -38,6 +43,14 @@ void DrawStageCircle(float radius, const Math::Vector4& color) {
 //  Initialize
 // =============================================================================
 void GameScene::Initialize() {
+	// ---- ゲームループ ----
+	LoadLoopSetting();
+	isFinishing_ = false;
+	finishTimer_ = 0.0f;
+	fadeStarted_ = false;
+	fadeScreen_ = std::make_unique<FadeScreen>();
+	fadeScreen_->Initialize(); // 入場は黒からフェードイン
+
 	// ---- カメラ（Tsuboki の UniversalCamera） ----
 	camera_ = std::make_unique<TuboEngine::UniversalCamera>();
 	if (!camera_->LoadPresets("Resources/Camera/presets.json", /*logIfMissing*/ false)) {
@@ -179,6 +192,76 @@ void GameScene::Update() {
 	DrawStageCircle(stageRadius_, {0.6f, 0.6f, 0.6f, 1.0f});
 
 	TextManager::GetInstance()->UpdateAll();
+
+	// ---- ゲームループ（勝敗 → リザルト） ----
+	CheckGameEnd();
+	UpdateGameEnd(dt);
+}
+
+// =============================================================================
+//  ゲームループ
+// =============================================================================
+void GameScene::CheckGameEnd() {
+	if (isFinishing_ || !sLoopEnabled_) {
+		return;
+	}
+	// 敗北: 自機の HP が 0
+	if (player_->GetState() == PlayerState::Dead) {
+		FinishGame(ResultScene::Outcome::Lose);
+		return;
+	}
+	// 勝利: ボス撃破。ボスの HP（Ver2.0_Feature_BossHp）が入ったら、ここで
+	//   if (boss_->IsDefeated()) { FinishGame(ResultScene::Outcome::Win); }
+	// とする（または Initialize で boss_->SetDefeatCallback から FinishGame を呼ぶ）
+}
+
+void GameScene::FinishGame(ResultScene::Outcome outcome) {
+	if (isFinishing_) {
+		return;
+	}
+	isFinishing_ = true;
+	outcome_ = outcome;
+	finishTimer_ = 0.0f;
+	fadeStarted_ = false;
+}
+
+void GameScene::UpdateGameEnd(float dt) {
+	fadeScreen_->Update();
+	if (!isFinishing_) {
+		return;
+	}
+	finishTimer_ += dt;
+	if (!fadeStarted_ && finishTimer_ >= finishDelaySec_) {
+		fadeScreen_->FadeOut();
+		fadeStarted_ = true;
+	}
+	// 真っ黒になったら勝敗を渡してリザルトへ
+	if (fadeStarted_ && fadeScreen_->IsFadeOuting()) {
+		ResultScene::SetOutcome(outcome_);
+		SceneManager::GetInstance()->ChangeScene(RESULT);
+	}
+}
+
+void GameScene::LoadLoopSetting() {
+#ifdef USE_IMGUI
+	// シーンに入るたびに読み直さない（ImGui で切り替えた値を保つ）
+	if (sLoopSettingLoaded_) {
+		return;
+	}
+	sLoopSettingLoaded_ = true;
+	JsonManager::Json json;
+	if (JsonManager::Load(kGameLoopJsonPath, json, /*logIfMissing*/ false)) {
+		JsonManager::Read(json, "enabled", sLoopEnabled_);
+	}
+#else
+	sLoopEnabled_ = true; // 製品版（ImGui 無し）では必ずループする
+#endif
+}
+
+void GameScene::SaveLoopSetting() {
+	JsonManager::Json json;
+	json["enabled"] = sLoopEnabled_;
+	JsonManager::Save(kGameLoopJsonPath, json);
 }
 
 void GameScene::ClampPlayerToStage() {
@@ -234,6 +317,7 @@ void GameScene::Object3DDraw() {
 void GameScene::SpriteDraw() {
 	reticle_.Draw();
 	TextManager::GetInstance()->DrawAll();
+	fadeScreen_->Draw(); // 一番手前
 }
 
 void GameScene::ParticleDraw() {
@@ -280,6 +364,25 @@ void GameScene::ImGuiDraw() {
 		ImGui::Text("Last damage : %.1f", lastDamage_);
 		if (player_->GetState() == PlayerState::Dead) {
 			ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "DEAD（Player ウィンドウの Reset HP で復帰）");
+		}
+
+		if (ImGui::CollapsingHeader("Game Loop", ImGuiTreeNodeFlags_DefaultOpen)) {
+			// OFF にすると、HP 0 / ボス撃破でもリザルトへ進まずステージに残る（確認用。設定は保存される）
+			if (ImGui::Checkbox("Loop (勝敗が付いたらリザルトへ)", &sLoopEnabled_)) {
+				SaveLoopSetting();
+			}
+			if (!sLoopEnabled_) {
+				ImGui::SameLine();
+				ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.2f, 1.0f), "OFF: ステージに残る");
+			}
+			ImGui::DragFloat("Finish delay (s)", &finishDelaySec_, 0.05f, 0.0f, 10.0f);
+			// ループの ON/OFF に関係なく、今すぐ勝敗を付けてリザルトへ進む
+			if (ImGui::Button("Force Win")) { FinishGame(ResultScene::Outcome::Win); }
+			ImGui::SameLine();
+			if (ImGui::Button("Force Lose")) { FinishGame(ResultScene::Outcome::Lose); }
+			if (isFinishing_) {
+				ImGui::Text("%s → Result (%.1f s)", outcome_ == ResultScene::Outcome::Win ? "WIN" : "LOSE", finishTimer_);
+			}
 		}
 
 		if (ImGui::CollapsingHeader("Warning Test (Satou)", ImGuiTreeNodeFlags_DefaultOpen)) {
