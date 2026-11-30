@@ -77,6 +77,9 @@
     <ClCompile Include="application\ui\Reticle.cpp">
       <Filter>application\ui</Filter>
     </ClCompile>
+    <ClCompile Include="application\ui\ReticleDataJson.cpp">
+      <Filter>application\ui</Filter>
+    </ClCompile>
     <ClCompile Include="application\scene\Member\TsubokiScene.cpp">
       <Filter>application\scene\Member</Filter>
     </ClCompile>
@@ -178,6 +181,12 @@
       <Filter>application\scene\Member</Filter>
     </ClInclude>
     <ClInclude Include="application\ui\Reticle.h">
+      <Filter>application\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="application\ui\ReticleData.h">
+      <Filter>application\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="application\ui\ReticleDataJson.h">
       <Filter>application\ui</Filter>
     </ClInclude>
     <ClInclude Include="application\scene\Member\TsubokiScene.h">
