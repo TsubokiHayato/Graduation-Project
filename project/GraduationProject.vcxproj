@@ -158,6 +158,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="application\scene\Member\MiyamotoScene.cpp" />
     <ClCompile Include="application\scene\Game\GameScene.cpp" />
     <ClCompile Include="application\scene\Result\ResultScene.cpp" />
+    <ClCompile Include="application\scene\Tutorial\TutorialScene.cpp" />
     <ClCompile Include="application\settings\Settings.cpp" />
     <ClCompile Include="application\audio\AudioManager.cpp" />
   </ItemGroup>
@@ -205,6 +206,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\scene\Member\MiyamotoScene.h" />
     <ClInclude Include="application\scene\Game\GameScene.h" />
     <ClInclude Include="application\scene\Result\ResultScene.h" />
+    <ClInclude Include="application\scene\Tutorial\TutorialScene.h" />
     <ClInclude Include="application\settings\Settings.h" />
     <ClInclude Include="application\audio\AudioManager.h" />
   </ItemGroup>

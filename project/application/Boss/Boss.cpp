@@ -40,8 +40,11 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 	attacks_ = {omniBomb_.get(), lockOnBeam_.get(), barrage_.get(), sweep_.get()};
 
 	currentAttack_ = nullptr;
+	requestedAttack_ = nullptr;
 	nextAttackIndex_ = 0;
-	SelectNextAttack();
+	if (autoAttack_) {
+		SelectNextAttack();
+	}
 	ApplyObjectTransform();
 }
 
@@ -54,13 +57,31 @@ void Boss::Update(float deltaTime) {
 	// 行動サイクル：攻撃が終わったら次の攻撃を選ぶ
 	if (!currentAttack_ || currentAttack_->IsFinished()) {
 
-		SelectNextAttack();
+		if (requestedAttack_) {
+
+			// 外から予約された攻撃を優先する
+			ChangeAttack(requestedAttack_);
+
+			requestedAttack_ = nullptr;
+
+		} else if (autoAttack_) {
+
+			SelectNextAttack();
+
+		} else {
+
+			// 自動で攻撃しないときは待機
+			currentAttack_ = nullptr;
+		}
 	}
 
 	//攻撃ステートの更新処理
-	currentAttack_->Update(*this, dt);
+	if (currentAttack_) {
 
-	if (deDrawLines_) {
+		currentAttack_->Update(*this, dt);
+	}
+
+	if (deDrawLines_ && currentAttack_) {
 
 		//攻撃範囲のライン描画
 		currentAttack_->DrawLines(*this);
@@ -103,6 +124,63 @@ void Boss::SelectNextAttack() {
 void Boss::ChangeAttack(BossAttackState* next) {
 	currentAttack_ = next;
 	currentAttack_->Enter(*this);
+}
+
+// =============================================================================
+//  外からの行動の指示
+// =============================================================================
+BossAttackState* Boss::GetAttack(AttackType type) const {
+
+	switch (type) {
+	case AttackType::OmniBomb:   return omniBomb_.get();
+	case AttackType::LockOnBeam: return lockOnBeam_.get();
+	case AttackType::Barrage:    return barrage_.get();
+	case AttackType::Sweep:      return sweep_.get();
+	}
+
+	return nullptr;
+}
+
+void Boss::RequestAttack(AttackType type) {
+
+	BossAttackState* attack = GetAttack(type);
+
+	if (!attack) {
+
+		return;
+	}
+
+	if (!currentAttack_ || currentAttack_->IsFinished()) {
+
+		// 待機中ならすぐに始める
+		ChangeAttack(attack);
+
+		requestedAttack_ = nullptr;
+
+	} else {
+
+		// 攻撃中なら、今の攻撃が終わってから始める
+		requestedAttack_ = attack;
+	}
+}
+
+void Boss::StopAttack() {
+
+	currentAttack_ = nullptr;
+
+	requestedAttack_ = nullptr;
+
+	// 攻撃中に変えた高さと色を元に戻す
+	height_ = 0.0f;
+
+	color_ = {1.0f, 1.0f, 1.0f, 1.0f};
+
+	ApplyObjectTransform();
+}
+
+bool Boss::IsRecovering() const {
+
+	return currentAttack_ && currentAttack_->GetStep() == BossAttackState::Step::Recovery;
 }
 
 // =============================================================================
@@ -168,6 +246,11 @@ void Boss::DrawImGui() {
 	}
 
 	static const char* kStepNames[] = {"Telegraph (予兆)", "Attack (攻撃)", "Recovery (硬直)", "Finished"};
+
+	if (!currentAttack_) {
+
+		ImGui::Text("Attack : (待機中)");
+	}
 
 	if (currentAttack_) {
 
