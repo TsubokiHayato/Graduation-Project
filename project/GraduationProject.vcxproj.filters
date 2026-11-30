@@ -114,6 +114,9 @@
     <ClCompile Include="application\Player\Equipment\Attack\AttackMelee.cpp">
       <Filter>application\Player\Equipment\Attack</Filter>
     </ClCompile>
+    <ClCompile Include="application\Player\Equipment\Attack\AttackRanged.cpp">
+      <Filter>application\Player\Equipment\Attack</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="FadeScreen.h" />
@@ -197,6 +200,9 @@
       <Filter>application\Player\Equipment\Shield</Filter>
     </ClInclude>
     <ClInclude Include="application\Player\Equipment\Attack\AttackMelee.h">
+      <Filter>application\Player\Equipment\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="application\Player\Equipment\Attack\AttackRanged.h">
       <Filter>application\Player\Equipment\Attack</Filter>
     </ClInclude>
   </ItemGroup>

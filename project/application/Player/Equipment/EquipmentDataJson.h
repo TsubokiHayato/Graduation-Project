@@ -81,6 +81,15 @@ TUBO_JSON_DEFINE(AttackData, ATTACK_FIELDS)
 TUBO_JSON_DEFINE(MeleeAttackData, MELEE_ATTACK_FIELDS)
 
 // =========================================
+// 遠距離攻撃データのJSON変換
+// =========================================
+#define RANGED_ATTACK_FIELDS(X) \
+    X("attack", attack)         \
+    X("offset", offset)
+
+TUBO_JSON_DEFINE(RangedAttackData, RANGED_ATTACK_FIELDS)
+
+// =========================================
 // 装備データのJSON変換
 // =========================================
 inline void to_json(nlohmann::json& j, const EquipmentData& value) {
@@ -88,6 +97,7 @@ inline void to_json(nlohmann::json& j, const EquipmentData& value) {
 
     j["shield"] = value.shield;
     j["attack"]["melee"] = value.melee;
+    j["attack"]["ranged"] = value.ranged;
 }
 
 inline void from_json(const nlohmann::json& j, EquipmentData& value) {
@@ -96,6 +106,10 @@ inline void from_json(const nlohmann::json& j, EquipmentData& value) {
     if (j.contains("attack")) {
         TuboEngine::JsonManager::Read(
             j["attack"], "melee", value.melee
+        );
+
+        TuboEngine::JsonManager::Read(
+            j["attack"], "ranged", value.ranged
         );
     }
 }

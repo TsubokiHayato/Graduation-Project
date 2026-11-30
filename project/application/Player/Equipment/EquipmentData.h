@@ -59,5 +59,5 @@ struct RangedAttackData {
 struct EquipmentData {
     ShieldData shield;          // シールドの設定
     MeleeAttackData melee;      // 近距離攻撃の設定
-  //  RangedAttackData ranged;    // 遠距離攻撃の設定
+    RangedAttackData ranged;    // 遠距離攻撃の設定
 };
