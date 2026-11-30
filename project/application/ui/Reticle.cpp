@@ -23,6 +23,11 @@ const char* const kPartNames[] = {"近接 (黄)", "遠距離 (緑)", "シール�
 //  初期化・出力の設定
 // =============================================================================
 void Reticle::Initialize() {
+	// 調整パラメータを JSON から読み込む（current → 無ければ default → ファイルが無ければコードの既定値）
+	ReticleData data = MakeData();
+	json_.Load(data);
+	ApplyData(data);
+
 	pool_.clear();
 	used_ = 0;
 	displayed_ = targets_;
@@ -38,6 +43,70 @@ void Reticle::SetOutputs(const std::array<float, kPartCount>& outputs) {
 
 void Reticle::SetOutput(Part part, float percent) {
 	targets_[static_cast<int>(part)] = (std::max)(percent, 0.0f);
+}
+
+// =============================================================================
+//  調整パラメータ ⇔ ReticleData
+// =============================================================================
+ReticleData Reticle::MakeData() const {
+	ReticleData data;
+	data.center = center_;
+	data.innerradius = innerRadius_;
+	data.innerthickness = innerThickness_;
+	data.crosssize = crossSize_;
+	data.crossthickness = crossThickness_;
+	data.gaugeradius = gaugeRadius_;
+	data.gaugethickness = gaugeThickness_;
+	data.gap = gapDegrees_;
+	data.arrowsize = arrowSize_;
+	data.segment = segmentDegrees_;
+	data.followspeed = followSpeed_;
+	data.outlinewidth = outlineWidth_;
+	data.basecolor = baseColor_;
+	data.trackcolor = trackColor_;
+	data.outlinecolor = outlineColor_;
+	data.meleecolor = colors_[static_cast<int>(Part::Melee)];
+	data.rangedcolor = colors_[static_cast<int>(Part::Ranged)];
+	data.shieldcolor = colors_[static_cast<int>(Part::Shield)];
+	data.boostercolor = colors_[static_cast<int>(Part::Booster)];
+	data.movespeed = moveSpeed_;
+	data.lockonspeed = lockOnSpeed_;
+	data.bracketradius = bracketRadius_;
+	data.bracketlength = bracketLength_;
+	data.bracketthickness = bracketThickness_;
+	data.screenmargin = screenMargin_;
+	data.lockoncolor = lockOnColor_;
+	return data;
+}
+
+void Reticle::ApplyData(const ReticleData& data) {
+	center_ = data.center;
+	innerRadius_ = data.innerradius;
+	innerThickness_ = data.innerthickness;
+	crossSize_ = data.crosssize;
+	crossThickness_ = data.crossthickness;
+	gaugeRadius_ = data.gaugeradius;
+	gaugeThickness_ = data.gaugethickness;
+	gapDegrees_ = data.gap;
+	arrowSize_ = data.arrowsize;
+	// 0 以下だと円弧のバーの本数が無限大になるので下限をつける
+	segmentDegrees_ = (std::max)(data.segment, 0.5f);
+	followSpeed_ = data.followspeed;
+	outlineWidth_ = data.outlinewidth;
+	baseColor_ = data.basecolor;
+	trackColor_ = data.trackcolor;
+	outlineColor_ = data.outlinecolor;
+	colors_[static_cast<int>(Part::Melee)] = data.meleecolor;
+	colors_[static_cast<int>(Part::Ranged)] = data.rangedcolor;
+	colors_[static_cast<int>(Part::Shield)] = data.shieldcolor;
+	colors_[static_cast<int>(Part::Booster)] = data.boostercolor;
+	moveSpeed_ = data.movespeed;
+	lockOnSpeed_ = data.lockonspeed;
+	bracketRadius_ = data.bracketradius;
+	bracketLength_ = data.bracketlength;
+	bracketThickness_ = data.bracketthickness;
+	screenMargin_ = data.screenmargin;
+	lockOnColor_ = data.lockoncolor;
 }
 
 // =============================================================================
@@ -234,6 +303,21 @@ void Reticle::SetLockOn(const TuboEngine::Math::Vector3& targetWorld, const Tubo
 void Reticle::DrawImGui() {
 #ifdef USE_IMGUI
 	ImGui::Begin("Reticle");
+
+	// ---- JSON 保存・読み込み（Resources/Reticle.json） ----
+	if (ImGui::Button("Save")) {
+		json_.Save(MakeData());
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Reset (default)")) {
+		ReticleData data = MakeData();
+		json_.Reset(data);
+		ApplyData(data);
+	}
+	ImGui::SameLine();
+	ImGui::TextDisabled("%s", json_.HasCurrent() ? "current" : "default");
+	ImGui::Separator();
+
 	ImGui::Text("出力配分（合計 %.0f%%）", targets_[0] + targets_[1] + targets_[2] + targets_[3]);
 	for (int i = 0; i < kPartCount; ++i) {
 		ImGui::SliderFloat(kPartNames[i], &targets_[i], 0.0f, 100.0f, "%.0f%%");

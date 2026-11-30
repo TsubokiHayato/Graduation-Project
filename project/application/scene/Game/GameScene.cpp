@@ -90,9 +90,10 @@ void GameScene::Initialize() {
 	warningRenderer_.Initialize(camera_->GetCamera());
 
 	// ---- レティクル（画面中央） ----
-	reticle_.Initialize();
+	// 先に画面中央を入れておき、Reticle.json に保存した Center があれば Initialize で上書きする
 	TuboEngine::WinApp* winApp = TuboEngine::WinApp::GetInstance();
 	reticle_.SetCenter({winApp->GetClientWidth() * 0.5f, winApp->GetClientHeight() * 0.5f});
+	reticle_.Initialize();
 
 	// ---- カメラの追従対象 ----
 	// player は足元の位置を渡す（プリセットが足元基準のため）

@@ -1,0 +1,144 @@
+{
+  "current": {
+    "arrowsize": 14.0,
+    "basecolor": [
+      1.0,
+      1.0,
+      1.0,
+      0.95
+    ],
+    "boostercolor": [
+      1.0,
+      0.25,
+      0.2,
+      1.0
+    ],
+    "bracketlength": 40.0,
+    "bracketradius": 200.0,
+    "bracketthickness": 2.5,
+    "center": [
+      640.0,
+      360.0
+    ],
+    "crosssize": 28.0,
+    "crossthickness": 2.0,
+    "followspeed": 12.0,
+    "gap": 4.0,
+    "gaugeradius": 140.0,
+    "gaugethickness": 5.0,
+    "innerradius": 110.0,
+    "innerthickness": 1.5,
+    "lockoncolor": [
+      1.0,
+      0.2,
+      0.2,
+      1.0
+    ],
+    "lockonspeed": 8.0,
+    "meleecolor": [
+      1.0,
+      0.8,
+      0.1,
+      1.0
+    ],
+    "movespeed": 14.0,
+    "outlinecolor": [
+      0.0,
+      0.0,
+      0.0,
+      0.7
+    ],
+    "outlinewidth": 1.0,
+    "rangedcolor": [
+      0.2,
+      0.85,
+      0.3,
+      1.0
+    ],
+    "screenmargin": 220.0,
+    "segment": 2.0,
+    "shieldcolor": [
+      0.2,
+      0.6,
+      1.0,
+      1.0
+    ],
+    "trackcolor": [
+      0.6,
+      0.6,
+      0.6,
+      0.35
+    ]
+  },
+  "default": {
+    "arrowsize": 14.0,
+    "basecolor": [
+      1.0,
+      1.0,
+      1.0,
+      0.95
+    ],
+    "boostercolor": [
+      1.0,
+      0.25,
+      0.2,
+      1.0
+    ],
+    "bracketlength": 40.0,
+    "bracketradius": 200.0,
+    "bracketthickness": 2.5,
+    "center": [
+      640.0,
+      360.0
+    ],
+    "crosssize": 28.0,
+    "crossthickness": 2.0,
+    "followspeed": 12.0,
+    "gap": 4.0,
+    "gaugeradius": 140.0,
+    "gaugethickness": 5.0,
+    "innerradius": 110.0,
+    "innerthickness": 1.5,
+    "lockoncolor": [
+      1.0,
+      0.2,
+      0.2,
+      1.0
+    ],
+    "lockonspeed": 8.0,
+    "meleecolor": [
+      1.0,
+      0.8,
+      0.1,
+      1.0
+    ],
+    "movespeed": 14.0,
+    "outlinecolor": [
+      0.0,
+      0.0,
+      0.0,
+      0.7
+    ],
+    "outlinewidth": 1.0,
+    "rangedcolor": [
+      0.2,
+      0.85,
+      0.3,
+      1.0
+    ],
+    "screenmargin": 220.0,
+    "segment": 2.0,
+    "shieldcolor": [
+      0.2,
+      0.6,
+      1.0,
+      1.0
+    ],
+    "trackcolor": [
+      0.6,
+      0.6,
+      0.6,
+      0.35
+    ]
+  }
+}
