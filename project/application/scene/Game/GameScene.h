@@ -5,6 +5,7 @@
 #include "Object3d.h"
 #include "Player/Player.h"
 #include "Player/PlayerBooster.h"
+#include "Player/PlayerMech.h"
 #include "../../Boss/Boss.h"
 #include "BossWarning.h"
 #include "BossWarningRenderer.h"
@@ -77,6 +78,7 @@ private:
 	// ---- プレイヤー（Onodera） + ブースター（Tsuboki） ----
 	std::unique_ptr<Player> player_;
 	std::unique_ptr<PlayerBooster> booster_;
+	PlayerMech playerMech_; // プレイヤー機の見た目（読めたら block の代わりに描く）
 
 	// ---- ボス（Nagai） ----
 	std::unique_ptr<Boss> boss_;

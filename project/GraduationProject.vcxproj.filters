@@ -37,6 +37,9 @@
     <Filter Include="application\audio">
       <UniqueIdentifier>{4eba0ed1-8bf0-4e44-bb0b-002251f11a3b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="application\Mech">
+      <UniqueIdentifier>{98d08aa7-5bb5-4194-80f2-a50c0a2cdb6e}</UniqueIdentifier>
+    </Filter>
     <Filter Include="application\Player">
       <UniqueIdentifier>{6eeb9a5b-6727-433e-b49c-c6e44704a4cb}</UniqueIdentifier>
     </Filter>
@@ -125,6 +128,12 @@
     </ClCompile>
     <ClCompile Include="application\Player\PlayerHP.cpp">
       <Filter>application\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="application\Player\PlayerMech.cpp">
+      <Filter>application\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="application\Mech\MechModel.cpp">
+      <Filter>application\Mech</Filter>
     </ClCompile>
     <ClCompile Include="application\Player\PlayerMovement.cpp">
       <Filter>application\Player</Filter>
@@ -246,6 +255,12 @@
     </ClInclude>
     <ClInclude Include="application\Player\PlayerHP.h">
       <Filter>application\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="application\Player\PlayerMech.h">
+      <Filter>application\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="application\Mech\MechModel.h">
+      <Filter>application\Mech</Filter>
     </ClInclude>
     <ClInclude Include="application\Player\PlayerMovement.h">
       <Filter>application\Player</Filter>

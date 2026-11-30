@@ -137,6 +137,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="application\Player\PlayerDataJson.cpp" />
     <ClCompile Include="application\Player\PlayerEnergyOutput.cpp" />
     <ClCompile Include="application\Player\PlayerHP.cpp" />
+    <ClCompile Include="application\Player\PlayerMech.cpp" />
+    <ClCompile Include="application\Mech\MechModel.cpp" />
     <ClCompile Include="application\Player\PlayerMovement.cpp" />
     <ClCompile Include="BossHitDebugDraw.cpp" />
     <ClCompile Include="BossHitShapes.cpp" />
@@ -185,6 +187,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\Player\PlayerDataJson.h" />
     <ClInclude Include="application\Player\PlayerEnergyOutput.h" />
     <ClInclude Include="application\Player\PlayerHP.h" />
+    <ClInclude Include="application\Player\PlayerMech.h" />
+    <ClInclude Include="application\Mech\MechModel.h" />
     <ClInclude Include="application\Player\PlayerMovement.h" />
     <ClInclude Include="BossWarning.h" />
     <ClInclude Include="BossWarningRenderer.h" />

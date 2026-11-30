@@ -15,28 +15,32 @@ class Boss;
 //    C1 0.0-0.8  真上から頭上を映す。ボスは起動前で暗い
 //    C2 0.8-3.0  ボスを中心に 1.5 回転しながら降りる。ボスの色が点いていく（起動）
 //    C3 3.0-3.6  正面・少し見上げる位置で止まって間を置く
-//    C4 3.6-4.6  リアクション：沈む → 跳ねる → 着地（発光・衝撃の輪・カメラの揺れ）
+//    C4 3.6-4.6  リアクション：のけぞって吠える → 叩きつけて着地（発光・衝撃の輪・カメラの揺れ）
 //    C5 4.6-5.4  自機の後ろ（追従・ボスにロックオン）へ戻り「MISSION START」
 //    C6 5.4-     操作開始（ボスの攻撃開始を遅らせるのは GameScene 側）
 //
 //  ・カメラは演出中だけ UniversalCamera::SetManualView で直接動かし、C5 で ReleaseManual して追従へ戻す。
-//  ・ボスは Boss::SetHeight / SetColor / SetFacingAngle で動かす。演出中はボスの攻撃を止めておくこと
+//  ・ボスの機体モデルは、モデルのアニメーションで動かす（Boss::SetModelOverride / SetModelGlow）
+//      C1-C2 Recovery の姿勢で止める（うなだれて停止中）→ C2 の終わりに Idle へ（顔を上げて起動）
+//      C4    Bomb_Telegraph を速回し（浮き上がってのけぞる）→ Bomb_Attack（叩きつけ。0.15 秒で着地）
+//    モデルが読めなかったとき（block）は、Boss::SetHeight で 沈む → 跳ねる → 着地 を作る
+//  ・色・向きは Boss::SetColor / SetFacingAngle で動かす。演出中はボスの攻撃を止めておくこと
 //    （GameScene で Boss::SetAutoAttack(false)）。
 //  ・テロップは Resources/Text/BossIntro.json の「intro_mission_start」。
 // =============================================================================
 class BossIntro {
 public:
-	// 調整値（ImGui で調整できる。長さの単位は m）
+	// 調整値（ImGui で調整できる。長さの単位は m）。ボスの機体（高さ 7m）に合わせてある
 	struct Params {
-		float topHeight = 25.0f;   // C1 のカメラの高さ
+		float topHeight = 28.0f;   // C1 のカメラの高さ
 		float startRadius = 0.5f;  // C1 のカメラのボスからの水平距離（0 だと真下を向く向きが決まらないので少しずらす）
-		float endRadius = 6.0f;    // C2 終わり〜C4 のカメラのボスからの水平距離
-		float endHeight = 0.8f;    // C2 終わり〜C4 のカメラの高さ（ボスを少し見上げる）
-		float lookHeight = 1.2f;   // 注視点の高さ（ボスの足元から）
+		float endRadius = 14.0f;   // C2 終わり〜C4 のカメラのボスからの水平距離
+		float endHeight = 1.2f;    // C2 終わり〜C4 のカメラの高さ（ボスを少し見上げる）
+		float lookHeight = 4.0f;   // 注視点の高さ（ボスの足元から）
 		float turns = 1.5f;        // C2 で回る回数
 		float fovDeg = 45.0f;      // 演出中の画角
 		float sinkDepth = 0.3f;    // C4 で沈む深さ
-		float jumpHeight = 1.5f;   // C4 で跳ねる高さ
+		float jumpHeight = 1.3f;   // C4 で跳ねる高さ
 		float shake = 0.7f;        // 着地のカメラの揺れ（0〜1）
 		float returnTime = 0.8f;   // C5 で追従へ戻るまでの時間（秒）
 		float skipInputDelay = 0.3f; // 始まってからスキップを受け付けるまで（秒）
@@ -70,6 +74,10 @@ public:
 private:
 	void UpdateCamera();
 	void UpdateBoss();
+	void UpdateBossModel(); // 機体モデル（アニメーションで動かす）
+	void UpdateBossBlock(); // block（高さで動かす）
+	// モデルを外から動かすのをやめて Idle に戻す
+	void ReleaseBossModel(float blendTime);
 	void UpdateShockRing();
 	void UpdateText();
 	void RefreshTextRef();
@@ -88,6 +96,7 @@ private:
 	float frontAngle_ = 0.0f;   // ボスから見た正面の方向（Boss::SetFacingAngle と同じ角度）
 	bool returned_ = false;     // C5 に入った（ReleaseManual 済み）
 	bool landed_ = false;       // C4 の着地（揺れ）を済ませた
+	bool modelReleased_ = true; // ボスのモデルを Idle に戻した
 
 	TuboEngine::TextObject* missionText_ = nullptr;
 	TuboEngine::Math::Vector4 missionColor_ = {1.0f, 1.0f, 1.0f, 1.0f}; // JSON の色

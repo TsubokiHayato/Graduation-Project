@@ -19,12 +19,25 @@ namespace {
 constexpr float kC1End = 0.8f;   // 真上
 constexpr float kC2End = 3.0f;   // 回りながら降りる
 constexpr float kC3End = 3.6f;   // 正面で間
-constexpr float kSinkEnd = 3.9f; // C4：沈む
+constexpr float kSinkEnd = 3.9f; // C4（block）：沈む
 constexpr float kJumpTop = 4.15f; //     跳ねる
-constexpr float kLand = 4.35f;   //     着地
+constexpr float kLand = 4.3f;    //     着地（揺れ・衝撃の輪）
 constexpr float kC4End = 4.6f;   //     光が収まる
 constexpr float kC5End = 5.4f;   // 自機の後ろへ戻る → 操作開始
 constexpr float kTextEnd = 6.4f; // テロップが消える
+
+// ---- 機体モデルのリアクション（秒）----
+constexpr float kWakeStart = 2.3f;               // C2 の終わり：Recovery（うなだれ）→ Idle（顔を上げる）
+constexpr float kWakeBlend = 0.7f;               //   ゆっくり起き上がる
+constexpr float kRoarEnd = kC3End + 0.55f;       // C4：Bomb_Telegraph（2.5 秒の動き）をここまでに速回しする
+constexpr float kSlamLandOffset = 0.15f;         //     Bomb_Attack の着地の瞬間（アニメーション内の時刻）
+constexpr float kSlamEnd = kRoarEnd + 0.6f;      //     Bomb_Attack が終わる → Idle に戻す
+static_assert(kRoarEnd + kSlamLandOffset <= kLand + 0.001f && kRoarEnd + kSlamLandOffset >= kLand - 0.001f, "着地の時刻をそろえる");
+
+// 発光（目・コア・排気）の明るさ
+constexpr float kGlowOff = 0.05f;  // 停止中
+constexpr float kGlowRoar = 2.0f;  // のけぞったとき
+constexpr float kGlowLand = 2.6f;  // 着地の瞬間
 
 // テロップのフェード（秒）
 constexpr float kTextFadeIn = 0.25f;
@@ -87,6 +100,7 @@ void BossIntro::Start(const Math::Vector3& frontPosition) {
 	time_ = 0.0f;
 	returned_ = false;
 	landed_ = false;
+	modelReleased_ = !boss_->HasModel();
 
 	// ボスの正面＝自機のいる方向
 	const Math::Vector3& center = boss_->GetCenter();
@@ -115,6 +129,15 @@ void BossIntro::Update(float deltaTime) {
 	// 決定入力でスキップ（C5 に入ったあとは受け付けない）
 	if (!returned_ && time_ >= params_.skipInputDelay && TriggerSkipInput()) {
 		Skip();
+	}
+
+	// 機体モデルは叩きつけが終わるまで動かし、終わったら Idle に戻す（C5 でカメラが戻り始めても続ける）
+	if (!modelReleased_) {
+		if (time_ >= kSlamEnd) {
+			ReleaseBossModel(0.3f);
+		} else if (returned_) {
+			UpdateBossModel();
+		}
 	}
 
 	if (!returned_) {
@@ -146,15 +169,28 @@ void BossIntro::Skip() {
 	}
 	time_ = (std::max)(time_, kC4End);
 	landed_ = true;
+	ReleaseBossModel(0.2f);
 	EnterReturn();
+}
+
+void BossIntro::ReleaseBossModel(float blendTime) {
+	if (modelReleased_) {
+		return;
+	}
+	modelReleased_ = true;
+	boss_->ClearModelOverride(blendTime);
+	boss_->SetModelGlow(1.0f);
+	boss_->SetColor(kColorNormal);
 }
 
 void BossIntro::EnterReturn() {
 	returned_ = true;
-	// ボスを通常の姿に戻す
+	// ボスを通常の姿に戻す（機体モデルの叩きつけは ReleaseBossModel まで続ける）
 	boss_->SetHeight(0.0f);
-	boss_->SetColor(kColorNormal);
 	boss_->SetFacingAngle(frontAngle_);
+	if (modelReleased_) {
+		boss_->SetColor(kColorNormal);
+	}
 	// 今のカメラ位置から、追従（Behind・ボスにロックオン）へなめらかに戻す
 	camera_->ReleaseManual(params_.returnTime, Easing::Type::InOutCubic);
 }
@@ -191,7 +227,63 @@ void BossIntro::UpdateCamera() {
 // ---- ボス（C1〜C4）----
 void BossIntro::UpdateBoss() {
 	boss_->SetFacingAngle(frontAngle_);
+	if (boss_->HasModel()) {
+		UpdateBossModel();
+	} else {
+		UpdateBossBlock();
+	}
+}
 
+// 機体モデル：アニメーションで動かす（高さは動かさない）
+void BossIntro::UpdateBossModel() {
+	boss_->SetHeight(0.0f);
+	boss_->SetFacingAngle(frontAngle_);
+
+	Math::Vector4 color = kColorNormal;
+	float glow = 1.0f;
+
+	if (time_ < kC2End) {
+		// C1〜C2：うなだれた姿勢（Recovery の最初の姿勢）で止まっている。C2 の終わりに顔を上げて Idle へ
+		if (time_ < kWakeStart) {
+			boss_->SetModelOverride("Recovery", 0.0f, true, 0.0f);
+		} else {
+			boss_->SetModelOverride("Idle", kWakeBlend, true, 1.0f);
+		}
+		// 色が点いていき、目・コア・排気がちらつきながら灯る
+		const float s = Progress(time_, kC1End, kC2End);
+		const float flicker = (s > 0.2f && s < 0.7f) ? 0.75f + 0.25f * std::sin(time_ * 47.0f) : 1.0f;
+		color = LerpColor(kColorDark, kColorNormal, Clamp01(s * s * (3.0f - 2.0f * s) * flicker));
+		glow = Lerp(kGlowOff, 1.0f, Clamp01((s - 0.2f) / 0.6f) * flicker);
+	} else if (time_ < kC3End) {
+		// C3：起動しきって、こちらを見ている
+		boss_->SetModelOverride("Idle", kWakeBlend, true, 1.0f);
+	} else if (time_ < kRoarEnd) {
+		// C4：浮き上がってのけぞる（Bomb_Telegraph の 2.5 秒の動きを速回し）。光が強まる
+		const float roarDuration = kRoarEnd - kC3End;
+		boss_->SetModelOverride("Bomb_Telegraph", 0.15f, false, 2.5f / roarDuration);
+		const float u = Progress(time_, kC3End, kRoarEnd);
+		glow = Lerp(1.0f, kGlowRoar, u);
+		color = LerpColor(kColorNormal, kColorGlow, 0.5f * u);
+	} else {
+		// C4：叩きつけ（Bomb_Attack。0.15 秒で着地）。着地で光が最大、そのあと収まる
+		boss_->SetModelOverride("Bomb_Attack", 0.05f, false, 1.0f);
+		if (time_ < kLand) {
+			const float u = Progress(time_, kRoarEnd, kLand);
+			glow = Lerp(kGlowRoar, kGlowLand, u);
+			color = LerpColor(kColorNormal, kColorGlow, 0.5f + 0.5f * u);
+		} else {
+			const float u = Progress(time_, kLand, kSlamEnd);
+			glow = Lerp(kGlowLand, 1.0f, OutCubic(u));
+			color = LerpColor(kColorGlow, kColorNormal, OutCubic(u));
+		}
+	}
+
+	boss_->SetModelGlow(glow);
+	boss_->SetColor(color);
+}
+
+// block：高さで 沈む → 跳ねる → 着地 を作る
+void BossIntro::UpdateBossBlock() {
 	float height = 0.0f;
 	Math::Vector4 color = kColorNormal;
 

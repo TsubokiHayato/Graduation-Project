@@ -5,6 +5,7 @@
 #include "Object3d.h"
 #include "Player/Player.h"
 #include "Player/PlayerBooster.h"
+#include "Player/PlayerMech.h"
 #include "../../Boss/Boss.h"
 #include "ui/Reticle.h"
 #include "FadeScreen.h"
@@ -96,6 +97,7 @@ private:
 	std::unique_ptr<TuboEngine::Object3d> terrain_;
 	std::unique_ptr<Player> player_;
 	std::unique_ptr<PlayerBooster> booster_;
+	PlayerMech playerMech_; // プレイヤー機の見た目（読めたら block の代わりに描く）
 	std::unique_ptr<Boss> boss_;
 	Reticle reticle_;
 	float lockOnAimHeight_ = 0.0f;
