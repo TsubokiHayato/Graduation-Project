@@ -1,0 +1,32 @@
+{
+  "sprites": [],
+  "texts": [
+    {
+      "anchor": 0,
+      "color": [
+        1.0,
+        0.85,
+        0.2,
+        1.0
+      ],
+      "font": "Best10",
+      "fontSize": 96.0,
+      "horizontalAlign": 1,
+      "margin": [
+        0.0,
+        0.0
+      ],
+      "name": "intro_mission_start",
+      "position": [
+        640.0,
+        300.0
+      ],
+      "relativeAnchor": 0,
+      "relativeGap": 8.0,
+      "relativeTo": "",
+      "scale": 1.0,
+      "text": "MISSION START",
+      "verticalAlign": 1
+    }
+  ]
+}
