@@ -19,7 +19,7 @@ void AttackRanged::Initialize(const RangedAttackData& data, TuboEngine::Camera* 
     // 攻撃状態を初期化
     data_.attack.state = AttackState::None;
     // 初期値設定
-    effectivemaxdamage_ = data_.attack.maxdamage;
+    effectivemaxdamage_ = 0.0f;
     isediting_ = false;
 }
 
@@ -52,8 +52,6 @@ void AttackRanged::ApplySettings(const RangedAttackData& data) {
     data_ = data;
     // 攻撃状態を初期化
     data_.attack.state = AttackState::None;
-    // 現在の最大攻撃力を更新
-    data_.attack.damage = effectivemaxdamage_;
 }
 
 // =============================================================================
@@ -71,13 +69,20 @@ void AttackRanged::SetOutputRate(float outputRate) {
 // =============================================================================
 // ImGui
 // =============================================================================
+
+// =============================================================================
+// ImGui
+// =============================================================================
 void AttackRanged::DrawImGui() {
 #ifdef USE_IMGUI
-    if (ImGui::CollapsingHeader("Ranged Attack", ImGuiTreeNodeFlags_DefaultOpen)) {
+
+    if (ImGui::CollapsingHeader("遠距離攻撃", ImGuiTreeNodeFlags_DefaultOpen)) {
 
         // 攻撃力ゲージ
-        ImGui::Text("Damage : %.1f / %.1f", data_.attack.damage, data_.attack.maxdamage);
+        ImGui::Text("攻撃力 : %.1f / %.1f", data_.attack.damage, data_.attack.maxdamage);
+
         float damageRate = 0.0f;
+
         if (data_.attack.maxdamage > 0.0f) {
             damageRate = data_.attack.damage / data_.attack.maxdamage;
         }
@@ -89,24 +94,24 @@ void AttackRanged::DrawImGui() {
         ImGui::PopStyleColor();
 
         // 攻撃状態を表示
-        const char* stateName = "None";
+        const char* stateName = "待機";
 
         switch (data_.attack.state) {
         case AttackState::None:
-            stateName = "None";
+            stateName = "待機";
             break;
         case AttackState::Startup:
-            stateName = "Startup";
+            stateName = "発生前";
             break;
         case AttackState::Active:
-            stateName = "Active";
+            stateName = "攻撃中";
             break;
         case AttackState::Recovery:
-            stateName = "Recovery";
+            stateName = "硬直中";
             break;
         }
 
-        ImGui::Text("Attack State : %s", stateName);
+        ImGui::Text("攻撃状態 : %s", stateName);
 
         ImGui::Separator();
 
@@ -125,17 +130,17 @@ void AttackRanged::DrawImGui() {
         ImGui::BeginDisabled(isAttacking);
 
         // 攻撃設定
-        ImGui::DragFloat("Max Damage", &data_.attack.maxdamage, 1.0f, 0.0f);
-        ImGui::DragFloat("Attack Interval", &data_.attack.attackinterval, 0.1f, 0.0f);
+        ImGui::DragFloat("最大攻撃力", &data_.attack.maxdamage, 1.0f, 0.0f);
+        ImGui::DragFloat("攻撃間隔", &data_.attack.attackinterval, 0.1f, 0.0f);
 
-        ImGui::DragInt("Startup Frames", &data_.attack.startupframes, 1.0f, 0);
-        ImGui::DragInt("Active Frames", &data_.attack.activeframes, 1.0f, 0);
-        ImGui::DragInt("Recovery Frames", &data_.attack.recoveryframes, 1.0f, 0);
+        ImGui::DragInt("発生までのフレーム数", &data_.attack.startupframes, 1.0f, 0);
+        ImGui::DragInt("攻撃持続フレーム数", &data_.attack.activeframes, 1.0f, 0);
+        ImGui::DragInt("攻撃後の硬直フレーム数", &data_.attack.recoveryframes, 1.0f, 0);
 
-        ImGui::SeparatorText("Ranged Attack Object");
+        ImGui::SeparatorText("ビームオブジェクト設定");
 
         // オブジェクト設定
-        ImGui::DragFloat3("Ranged Offset", &data_.offset.x, 0.01f);
+        ImGui::DragFloat3("表示位置オフセット", &data_.offset.x, 0.01f);
 
         ImGui::EndDisabled();
 

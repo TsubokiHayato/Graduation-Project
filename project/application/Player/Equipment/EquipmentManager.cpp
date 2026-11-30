@@ -39,6 +39,8 @@ void EquipmentManager::Initialize(TuboEngine::Camera* camera) {
     shield_.Initialize(data_.shield, camera);
 	// 近距離攻撃初期化
 	attackmelee_.Initialize(data_.melee, camera);
+    // 遠距離攻撃初期化
+    attackranged_.Initialize(data_.ranged, camera);
 }
 
 // =========================================
@@ -49,11 +51,15 @@ void EquipmentManager::Update(float shieldOutputRate, const TuboEngine::Math::Ve
     shield_.SetOutputRate(shieldOutputRate);
     // 近距離攻撃出力率を反映
     attackmelee_.SetOutputRate(shieldOutputRate);
+    // 遠距離攻撃出力率を反映
+    attackranged_.SetOutputRate(shieldOutputRate);
 
     // シールド更新
     shield_.Update(playerPosition);
 	// 近距離攻撃更新
     attackmelee_.Update(playerPosition);
+    // 遠距離攻撃更新
+    attackranged_.Update(playerPosition);
 }
 
 // =========================================
@@ -64,6 +70,8 @@ void EquipmentManager::Draw() {
     shield_.Draw();
 	// 近距離攻撃 描画
     attackmelee_.Draw();
+    // 遠距離攻撃 描画
+    attackranged_.Draw();
 }
 
 // =========================================
@@ -90,12 +98,19 @@ void EquipmentManager::DataSave(const std::string& type) {
         data_.shield.shield = data_.shield.maxshield;
     }    
     // 近距離攻撃のみ保存
-    else if (type == "melee") {
+    else if (type == "Melee") {
         // 現在の近距離攻撃データを取得
         data_.melee = attackmelee_.GetMeleeAttackData();
         // 保存時は現在の近距離攻撃を満タン状態にする
         data_.melee.attack.damage = data_.melee.attack.maxdamage;        
     }  
+    // 遠距離攻撃のみ保存
+    else if (type == "Ranged") {
+        // 現在の近距離攻撃データを取得
+        data_.ranged = attackranged_.GetRangedAttackData();
+        // 保存時は現在の近距離攻撃を満タン状態にする
+        data_.ranged.attack.damage = data_.ranged.attack.maxdamage;
+    }
     // JSON保存
     dataJson_->Save(data_);
 }
@@ -111,10 +126,15 @@ void EquipmentManager::DataReset(const std::string& type) {
             shield_.ApplySettings(data_.shield);
         }
         // 近距離攻撃のみリセット
-        else if (type == "melee") {
+        else if (type == "Melee") {
             // 読み込んだ設定値を近距離攻撃に反映し、再初期化
             attackmelee_.ApplySettings(data_.melee);
         }
+        // 近距離攻撃のみリセット
+        else if (type == "Ranged") {
+            // 読み込んだ設定値を近距離攻撃に反映し、再初期化
+            attackranged_.ApplySettings(data_.ranged);
+        }        
     }
 }
 
@@ -126,41 +146,71 @@ void EquipmentManager::DrawImGui(PlayerHP& hp, PlayerState& state) {
     // 各装備の設定
     ImGui::Begin("Equipment");
     // 設定編集中、またはデータ未初期化の場合はSave・Resetを禁止
-    bool disabled = shield_.IsEditing() || attackmelee_ .IsEditing() || dataJson_ == nullptr;
+    bool disabled = shield_.IsEditing() || attackmelee_ .IsEditing() || attackranged_.IsEditing() || dataJson_ == nullptr;
 
-    // シールド設定
-    shield_.DrawImGui();    
+    // =========================================
+    // シールド設定   
+    // ========================================= 
+    shield_.DrawImGui();
     // シールドのダメージ確認用
-    if (ImGui::Button("Test Damage (50)")) {
+    if (ImGui::Button("ダメ-ジテスト (50)")) {
         TakeDamage(50.0f, hp, state);
     } 
     ImGui::BeginDisabled(disabled);
     // セーブ関数
-    if (ImGui::Button("Shield Save")) {
+    if (ImGui::Button("保存（シールド）")) {
         DataSave("Shield");
     }
     // リセット関数
-    if (ImGui::Button("Shield Reset")) {
+    if (ImGui::Button("初期化（シールド）")) {
         DataReset("Shield");
     }      
     ImGui::EndDisabled();
-
     ImGui::Separator();
+    // =========================================
+    // シールド設定完了
+    // =========================================
+
+    // =========================================
     // 近距離攻撃設定
+    // =========================================
     attackmelee_.DrawImGui();
 
     ImGui::BeginDisabled(disabled);
     // セーブ関数
-    if (ImGui::Button("Melee Save")) {
-        DataSave("melee");
+    if (ImGui::Button("保存（近）")) {
+        DataSave("Melee");
     }
     // リセット関数
-    if (ImGui::Button("Melee Reset")) {
-        DataReset("melee");
+    if (ImGui::Button("初期化（近）")) {
+        DataReset("Melee");
     }
     ImGui::EndDisabled();
+    ImGui::Separator();   
+    // =========================================
+    // 近距離攻撃設定完了
+    // =========================================
+     
+    // =========================================
+    // 遠距離攻撃設定
+    // =========================================
+    attackranged_.DrawImGui();
 
-    ImGui::Separator();        
+    ImGui::BeginDisabled(disabled);
+    // セーブ関数
+    if (ImGui::Button("保存（遠）")) {
+        DataSave("Ranged");
+    }
+    // リセット関数
+    if (ImGui::Button("初期化（遠）")) {
+        DataReset("Ranged");
+    }
+    ImGui::EndDisabled();
+    ImGui::Separator();
+    // =========================================
+    // 遠距離攻撃設定完了
+    // =========================================
+
     ImGui::End();
 #endif
 }

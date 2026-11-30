@@ -9,6 +9,7 @@ using namespace TuboEngine;
 // 初期化
 // =============================================================================
 void AttackMelee::Initialize(const MeleeAttackData& data, TuboEngine::Camera* camera) {
+    // データを受け取る
     data_ = data;
     // オブジェクトの生成、初期化
     object_ = std::make_unique<Object3d>();
@@ -17,6 +18,7 @@ void AttackMelee::Initialize(const MeleeAttackData& data, TuboEngine::Camera* ca
 
     // 攻撃状態を初期化
     data_.attack.state = AttackState::None;
+      // 初期値設定
     effectivemaxdamage_ = 0.0f;
     isediting_ = false;
 }
@@ -69,46 +71,55 @@ void AttackMelee::SetOutputRate(float outputRate) {
 // =============================================================================
 void AttackMelee::DrawImGui() {
 #ifdef USE_IMGUI
-    if (ImGui::CollapsingHeader("Melee Attack", ImGuiTreeNodeFlags_DefaultOpen)) {
+
+    if (ImGui::CollapsingHeader("近距離攻撃", ImGuiTreeNodeFlags_DefaultOpen)) {
+
         // 攻撃力ゲージ
-        ImGui::Text("Damage : %.1f / %.1f", data_.attack.damage, data_.attack.maxdamage);
+        ImGui::Text("攻撃力（近） : %.1f / %.1f", data_.attack.damage, data_.attack.maxdamage);
+
         float damageRate = 0.0f;
+
         // 最大ダメージが0より大きい場合のみ割合を計算
         if (data_.attack.maxdamage > 0.0f) {
             damageRate = data_.attack.damage / data_.attack.maxdamage;
         }
+
         // 攻撃ゲージ（赤色）
         ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(1.0f, 0.25f, 0.25f, 1.0f));
+
         ImGui::ProgressBar(damageRate, ImVec2(-1.0f, 0.0f));
         ImGui::PopStyleColor();
 
         // 攻撃状態を表示
-        const char* stateName = "None";
+        const char* stateName = "待機";
+
         switch (data_.attack.state) {
         case AttackState::None:
-            stateName = "None";
+            stateName = "待機";
             break;
         case AttackState::Startup:
-            stateName = "Startup";
+            stateName = "発生前";
             break;
         case AttackState::Active:
-            stateName = "Active";
+            stateName = "攻撃中";
             break;
         case AttackState::Recovery:
-            stateName = "Recovery";
+            stateName = "硬直中";
             break;
         }
 
-        ImGui::Text("Attack State : %s", stateName);
+        ImGui::Text("攻撃状態（近） : %s", stateName);
 
         ImGui::Separator();
 
         // 設定変更前の値を保存
         float oldMaxDamage = data_.attack.maxdamage;
         float oldAttackInterval = data_.attack.attackinterval;
+
         int oldStartupFrames = data_.attack.startupframes;
         int oldActiveFrames = data_.attack.activeframes;
         int oldRecoveryFrames = data_.attack.recoveryframes;
+
         auto oldOffset = data_.offset;
 
         // 攻撃中は設定変更不可
@@ -116,17 +127,17 @@ void AttackMelee::DrawImGui() {
         ImGui::BeginDisabled(isAttacking);
 
         // 攻撃設定
-        ImGui::DragFloat("Max Damage", &data_.attack.maxdamage, 1.0f, 0.0f);
-        ImGui::DragFloat("Attack Interval", &data_.attack.attackinterval, 0.1f, 0.0f);
+        ImGui::DragFloat("最大攻撃力（近）", &data_.attack.maxdamage, 1.0f, 0.0f);
+        ImGui::DragFloat("攻撃間隔（近）", &data_.attack.attackinterval, 0.1f, 0.0f);
 
-        ImGui::DragInt("Startup Frames", &data_.attack.startupframes, 1.0f, 0);
-        ImGui::DragInt("Active Frames", &data_.attack.activeframes, 1.0f, 0);
-        ImGui::DragInt("Recovery Frames", &data_.attack.recoveryframes, 1.0f, 0);
+        ImGui::DragInt("発生までのフレーム数（近）", &data_.attack.startupframes, 1.0f, 0);
+        ImGui::DragInt("攻撃持続フレーム数（近）", &data_.attack.activeframes, 1.0f, 0);
+        ImGui::DragInt("攻撃後の硬直フレーム数（近）", &data_.attack.recoveryframes, 1.0f, 0);
 
-        ImGui::SeparatorText("Melee Attack Object");
+        ImGui::SeparatorText("近距離攻撃オブジェクト設定");
 
         // オブジェクト設定
-        ImGui::DragFloat3("Melee Offset", &data_.offset.x, 0.01f);
+        ImGui::DragFloat3("表示位置オフセット（近）", &data_.offset.x, 0.01f);
 
         ImGui::EndDisabled();
 

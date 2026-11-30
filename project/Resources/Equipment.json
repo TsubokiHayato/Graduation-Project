@@ -5,29 +5,44 @@
         "attack": {
           "activeframes": 0,
           "attackinterval": 0.0,
+          "damage": 0.0,
+          "maxdamage": 100.0,
+          "recoveryframes": 0,
+          "startupframes": 0
+        },
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "ranged": {
+        "attack": {
+          "activeframes": 1,
+          "attackinterval": 1.0,
           "damage": 100.0,
           "maxdamage": 100.0,
           "recoveryframes": 0,
           "startupframes": 0
         },
         "offset": [
-          4.0,
-          0.0,
+          2.619999885559082,
+          5.110000133514404,
           0.0
         ]
       }
     },
     "shield": {
-      "isvisible": false,
-      "maxshield": 500.0,
+      "isvisible": true,
+      "maxshield": 1000.0,
       "offset": [
         0.0,
-        3.0,
+        0.0,
         0.0
       ],
       "rechargerate": 100.0,
       "rechargetime": 1.0,
-      "shield": 500.0
+      "shield": 1000.0
     }
   },
   "default": {
@@ -36,6 +51,21 @@
         "attack": {
           "activeframes": 0,
           "attackinterval": 0.0,
+          "damage": 0.0,
+          "maxdamage": 100.0,
+          "recoveryframes": 0,
+          "startupframes": 0
+        },
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "ranged": {
+        "attack": {
+          "activeframes": 1,
+          "attackinterval": 1.0,
           "damage": 0.0,
           "maxdamage": 100.0,
           "recoveryframes": 0,

@@ -5,6 +5,7 @@
 #include "../PlayerHP.h"
 #include "Camera.h"
 #include "AttackMelee.h"
+#include "AttackRanged.h"
 
 // =========================================
 // プレイヤ―の装備管理クラス
@@ -50,6 +51,8 @@ private:
     Shield shield_;
     // 近距離攻撃
     AttackMelee attackmelee_;
+    // 遠距離攻撃
+    AttackRanged attackranged_;
     // カメラ
     TuboEngine::Camera* camera_ = nullptr;
 
@@ -60,4 +63,8 @@ public:
 	// 近距離攻撃取得
     AttackMelee* GetAttackMelee() { return &attackmelee_; }
     const AttackMelee* GetAttackMelee() const { return &attackmelee_; }
+    // 遠距離攻撃取得
+    AttackRanged* GetAttackRanged() { return &attackranged_; }
+    const AttackRanged* GetAttackRanged() const { return &attackranged_; }
+
 };
