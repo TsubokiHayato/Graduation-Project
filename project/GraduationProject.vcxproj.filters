@@ -129,9 +129,6 @@
     <ClCompile Include="application\Player\Equipment\EquipmentManager.cpp">
       <Filter>application\Player\Equipment</Filter>
     </ClCompile>
-    <ClCompile Include="application\Player\Equipment\ShieldEffect.cpp">
-      <Filter>application\Player\Equipment</Filter>
-    </ClCompile>
     <ClCompile Include="application\Player\Equipment\Shield\Shield.cpp">
       <Filter>application\Player\Equipment\Shield</Filter>
     </ClCompile>
@@ -140,6 +137,9 @@
     </ClCompile>
     <ClCompile Include="application\Player\Equipment\Attack\AttackRanged.cpp">
       <Filter>application\Player\Equipment\Attack</Filter>
+    </ClCompile>
+    <ClCompile Include="application\Player\Equipment\Shield\ShieldEffect.cpp">
+      <Filter>application\Player\Equipment\Shield</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -235,9 +235,6 @@
     <ClInclude Include="application\Player\Equipment\EquipmentManager.h">
       <Filter>application\Player\Equipment</Filter>
     </ClInclude>
-    <ClInclude Include="application\Player\Equipment\ShieldEffect.h">
-      <Filter>application\Player\Equipment</Filter>
-    </ClInclude>
     <ClInclude Include="application\Player\Equipment\Shield\Shield.h">
       <Filter>application\Player\Equipment\Shield</Filter>
     </ClInclude>
@@ -246,6 +243,9 @@
     </ClInclude>
     <ClInclude Include="application\Player\Equipment\Attack\AttackRanged.h">
       <Filter>application\Player\Equipment\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="application\Player\Equipment\Shield\ShieldEffect.h">
+      <Filter>application\Player\Equipment\Shield</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
