@@ -4,6 +4,8 @@
 #include "Shield.h"
 #include "../PlayerHP.h"
 #include "Camera.h"
+#include "AttackMelee.h"
+#include "AttackRanged.h"
 
 // =========================================
 // プレイヤ―の装備管理クラス
@@ -27,27 +29,40 @@ public:
     static void Finalize();
 public:
     // 初期化処理
-    void Initialize(EquipmentData& data, EquipmentDataJson* dataJson, TuboEngine::Camera* camera);
+    void Initialize(TuboEngine::Camera* camera);
     // 更新処理
-    void Update(float shieldOutputRate, const TuboEngine::Math::Vector3& playerPosition);
+    void Update(const PlayerEnergyData& energyData, const TuboEngine::Math::Vector3& playerPosition);
     // 描画処理
     void Draw();
     // ImGui
-    void DrawImGui();
+    void DrawImGui(PlayerHP& hp, PlayerState& state);
     // ダメージ処理
     void TakeDamage(float damage, PlayerHP& hp, PlayerState& state);
+    // JSONにデータを保存
+    void DataSave(const std::string& type);
+    // 初期値に戻す
+    void DataReset(const std::string& type);
 private:
     // 装備データ
-    EquipmentData* data_ = nullptr;
+    EquipmentData data_;
     // JSON読み込みクラス
-    EquipmentDataJson* dataJson_ = nullptr;
+    std::unique_ptr<EquipmentDataJson> dataJson_ = nullptr;
     // シールド
     Shield shield_;
+    // 近距離攻撃
+    AttackMelee attackmelee_;
+    // 遠距離攻撃
+    AttackRanged attackranged_;
     // カメラ
     TuboEngine::Camera* camera_ = nullptr;
-
 public:
-    // Getter
+    // シールド取得
     Shield* GetShield() { return &shield_; }
     const Shield* GetShield() const { return &shield_; }
+    // 近距離攻撃取得
+    AttackMelee* GetAttackMelee() { return &attackmelee_; }
+    const AttackMelee* GetAttackMelee() const { return &attackmelee_; }
+    // 遠距離攻撃取得
+    AttackRanged* GetAttackRanged() { return &attackranged_; }
+    const AttackRanged* GetAttackRanged() const { return &attackranged_; }
 };

@@ -57,21 +57,19 @@ void PlayerEnergyOutput::DrawImGui() {
     // =========================================
     // エネルギー配分
     // =========================================
-    if (ImGui::CollapsingHeader("Energy Output", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("エネルギー出力", ImGuiTreeNodeFlags_DefaultOpen)) {
         // =========================================
         // エネルギー合計
         // =========================================
         float totalEnergy = energyData_.shield + energyData_.fight + energyData_.beam + energyData_.booster;
 
-        ImGui::Text("Max Energy: %.1f", energyData_.maxenergy);
-        ImGui::Text("Total Energy: %.1f / %.1f", totalEnergy, energyData_.maxenergy);
-
+        ImGui::Text("最大エネルギー：%.1f", energyData_.maxenergy);
+        ImGui::Text("使用エネルギー：%.1f / %.1f", totalEnergy, energyData_.maxenergy);
         // =========================================
         // エネルギーゲージ
         // =========================================
         ImGui::Separator();
-        ImGui::Text("Energy Distribution");
-
+        ImGui::Text("エネルギー配分");
         float maxEnergy = energyData_.maxenergy;
 
         if (maxEnergy > 0.0f) {
@@ -105,13 +103,12 @@ void PlayerEnergyOutput::DrawImGui() {
 
         // =========================================
         // 配分表示
-        // =========================================
+        // =========================================   
         ImGui::Separator();
-        ImGui::TextColored(ImVec4(0.25f, 0.55f, 1.0f, 1.0f), "Shield : %.1f", energyData_.shield);
-        ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.25f, 1.0f), "Fight  : %.1f", energyData_.fight);
-        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.2f, 1.0f), "Beam : %.1f", energyData_.beam);
-        ImGui::TextColored(ImVec4(0.3f, 0.85f, 0.45f, 1.0f), "Booster: %.1f", energyData_.booster);
-
+        ImGui::TextColored(ImVec4(0.25f, 0.55f, 1.0f, 1.0f), "シールド：%.1f", energyData_.shield);
+        ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.25f, 1.0f), "近距離攻撃：%.1f", energyData_.fight);
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.2f, 1.0f), "遠距離攻撃：%.1f", energyData_.beam);
+        ImGui::TextColored(ImVec4(0.3f, 0.85f, 0.45f, 1.0f), "ブースター：%.1f", energyData_.booster);
         // =========================================
         // エネルギー入力
         // =========================================
@@ -119,17 +116,17 @@ void PlayerEnergyOutput::DrawImGui() {
         // スライダー（マイコン）操作
         // =========================================
         ImGui::Separator();
-        ImGui::Checkbox("Use Slider (0:Shield 1:Fight 2:Beam 3:Booster)", &useSlider_);
+        ImGui::Checkbox("スライダー入力を使用する（0：シールド 1：近距離攻撃 2：遠距離攻撃 3：ブースター）", &useSlider_);
         if (useSlider_) {
             if (TuboEngine::SliderInput::GetInstance()->IsConnected()) {
-                ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "Slider: connected (manual input disabled)");
+                ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "スライダー：接続中（手動入力は無効）");
             } else {
-                ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "Slider: not connected (using manual values)");
+                ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "スライダー：未接続（手動入力を使用）");
             }
         }
 
         ImGui::Separator();
-        ImGui::Text("Adjust Energy");
+        ImGui::Text("エネルギー配分の変更");
         // スライダー操作中は手入力しても毎フレーム上書きされるので触れないようにする
         ImGui::BeginDisabled(IsSliderControlled());
 
@@ -140,11 +137,10 @@ void PlayerEnergyOutput::DrawImGui() {
         float oldBooster = energyData_.booster;
 
         // 入力
-        bool shieldChanged = ImGui::InputFloat("Shield", &energyData_.shield, 0.1f, 1.0f, "%.1f");
-        bool fightChanged = ImGui::InputFloat("Fight", &energyData_.fight, 0.1f, 1.0f, "%.1f");
-        bool beamChanged = ImGui::InputFloat("Beam", &energyData_.beam, 0.1f, 1.0f, "%.1f");
-        bool boosterChanged = ImGui::InputFloat("Booster", &energyData_.booster, 0.1f, 1.0f, "%.1f");
-
+        bool shieldChanged = ImGui::InputFloat("シールド出力", &energyData_.shield, 0.1f, 1.0f, "%.1f");
+        bool fightChanged = ImGui::InputFloat("近距離攻撃出力", &energyData_.fight, 0.1f, 1.0f, "%.1f");
+        bool beamChanged = ImGui::InputFloat("遠距離攻撃出力", &energyData_.beam, 0.1f, 1.0f, "%.1f");
+        bool boosterChanged = ImGui::InputFloat("ブースター出力", &energyData_.booster, 0.1f, 1.0f, "%.1f");
         // =========================================
         // 合計値のチェック
         // =========================================
@@ -156,7 +152,7 @@ void PlayerEnergyOutput::DrawImGui() {
                 energyData_.fight = oldFight;
                 energyData_.beam = oldBeam;
                 energyData_.booster = oldBooster;
-                ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "Energy limit exceeded!");
+                ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "エネルギー上限を超えています！");
             }
         }
         ImGui::EndDisabled();

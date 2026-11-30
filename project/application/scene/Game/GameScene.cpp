@@ -81,10 +81,8 @@ void GameScene::Initialize() {
 		playerObject->SetPosition(pos);
 	}
 
-	// ---- 装備（Onodera のシールド） ----
-	equipmentDataJson_ = std::make_unique<EquipmentDataJson>();
-	equipmentDataJson_->Load(equipmentData_);
-	EquipmentManager::GetInstance()->Initialize(equipmentData_, equipmentDataJson_.get(), camera_->GetCamera());
+	// ---- 装備（Onodera のシールド,近距離攻撃,遠距離攻撃） ----
+	EquipmentManager::GetInstance()->Initialize(camera_->GetCamera());
 
 	// ---- ブースター（Tsuboki） ----
 	booster_ = std::make_unique<PlayerBooster>();
@@ -157,8 +155,10 @@ void GameScene::Update() {
 	playerObject->SetRotation(playerRotate);
 	playerObject->Update();
 
+	// エネルギーデータ取得
+	const PlayerEnergyData& energyData = player_->GetEnergyOutput()->GetEnergyData();
 	// シールドはプレイヤーの位置が決まった後に追従させる。耐久値はシールド配分で決まる
-	EquipmentManager::GetInstance()->Update(player_->GetEnergyOutput()->GetShieldOutputRate(), playerObject->GetPosition());
+	EquipmentManager::GetInstance()->Update(energyData, playerObject->GetPosition());
 
 	// ---- ボス ----
 	Math::Vector3 playerFoot = playerObject->GetPosition();
@@ -340,7 +340,7 @@ void GameScene::ImGuiDraw() {
 	ImGui::End();
 
 	if (ImGui::Begin("Equipment")) {
-		EquipmentManager::GetInstance()->DrawImGui();
+		EquipmentManager::GetInstance()->DrawImGui(*player_->GetHP(), player_->GetState());
 	}
 	ImGui::End();
 

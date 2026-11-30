@@ -65,27 +65,31 @@ void Player::Draw() {
 // =========================================
 void Player::DrawImGui() {
 #ifdef USE_IMGUI
-    object_->DrawImGui("Player");
+
+    object_->DrawImGui("プレイヤー");
 
     // 保存ボタン
-    if (ImGui::Button("Save")) {
+    if (ImGui::Button("設定を保存")) {
         // エネルギーデータをPlayer側に反映
         data_.energy = energyoutput_->GetEnergyData();
         // 移動データをPlayer側に反映
         data_.movement = movement_->GetMovementData();
         // HPデータをPlayer側に反映
         data_.hp = hp_->GetPlayerHPData();
+
         if (dataJson_->Save(data_)) {
-            ImGui::OpenPopup("Save Success");
+            ImGui::OpenPopup("保存成功");
         } else {
-            ImGui::OpenPopup("Save Error");
+            ImGui::OpenPopup("保存失敗");
         }
     }
+
     ImGui::Separator();
+
     // 初期値に戻すボタン
     ImGui::BeginDisabled(!dataJson_->HasCurrent());
 
-    if (ImGui::Button("Reset to Default")) {
+    if (ImGui::Button("初期設定に戻す")) {
         if (dataJson_->Reset(data_)) {
             // Object3dに反映する
             object_->SetScale(data_.transform.scale);
@@ -99,33 +103,32 @@ void Player::DrawImGui() {
         // HPデータを初期化
         hp_->Initialize(data_.hp);
     }
-    ImGui::Separator();
-
-    ImGui::Text("Player State");
-    switch (data_.state) {
-    case PlayerState::Alive:
-        ImGui::TextColored(ImVec4(0.3f, 0.9f, 0.4f, 1.0f), "ALIVE");
-        break;
-    case PlayerState::Dead:
-        ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "DEAD");
-        break;
-    default:
-        ImGui::Text("UNKNOWN");
-        break;
-    }
-    ImGui::Separator();
-
-    // エネルギー管理クラスのimgui
-    energyoutput_->DrawImGui();
-    ImGui::Separator();
-    
-    // HPのimui
-    hp_->DrawImGui(data_.state);
-    ImGui::Separator();
-
-    // 移動処理関連のimgui
-	movement_->DrawImGui(energyoutput_->GetBoosterOutputRate());   
 
     ImGui::EndDisabled();
+    ImGui::Separator();
+    // プレイヤー状態
+    ImGui::Text("プレイヤー状態");
+
+    switch (data_.state) {
+    case PlayerState::Alive:
+        ImGui::TextColored(ImVec4(0.3f, 0.9f, 0.4f, 1.0f), "生存中");
+        break;
+    case PlayerState::Dead:
+        ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "死亡中");
+        break;
+    default:
+        ImGui::Text("不明");
+        break;
+    }
+
+    ImGui::Separator();
+    // エネルギー管理クラスのImGui
+    energyoutput_->DrawImGui();
+    ImGui::Separator();
+    // HPのImGui
+    hp_->DrawImGui(data_.state);
+    ImGui::Separator();
+    // 移動処理関連のImGui
+    movement_->DrawImGui(energyoutput_->GetBoosterOutputRate());
 #endif
 }
