@@ -66,9 +66,13 @@ void OnoderaScene::ParticleDraw() {}
 // =============================================================================
 void OnoderaScene::ImGuiDraw() {
 #ifdef USE_IMGUI
-	player_->DrawImGui();
-	// シールドの見た目の設定は Equipment ウィンドウ（Shield Effect）にある
-
+	// 
+	player_->GetPlayerObject()->DrawImGui("Player");
+	// プレイヤ―の各パラメータ制御
+	if (ImGui::Begin("PlayerParameter")) {
+		player_->DrawImGui();
+	}
+	ImGui::End();
 	// 各装備のパラメータ制御
 	if (ImGui::Begin("Equipment")) {
 		EquipmentManager::GetInstance()->DrawImGui(*player_->GetHP(), player_->GetState());

@@ -332,8 +332,14 @@ void GameScene::ImGuiDraw() {
 #ifdef USE_IMGUI
 	camera_->DrawImGui();
 	TuboEngine::Editor::Inspect("terrain", terrain_.get());
+	// プレイヤ―オブジェクトのimgui
+	player_->GetPlayerObject()->DrawImGui("Player");
+	// プレイヤ―の各パラメータ制御
+	if (ImGui::Begin("PlayerParameter")) {
+		player_->DrawImGui();
+	}
+	ImGui::End();
 
-	player_->DrawImGui();
 	boss_->DrawImGui();
 
 	ImGui::Begin("Booster");
