@@ -136,10 +136,10 @@ void AttackRanged::DrawImGui() {
         ImGui::DragInt("攻撃持続フレーム数", &data_.attack.activeframes, 1.0f, 0);
         ImGui::DragInt("攻撃後の硬直フレーム数", &data_.attack.recoveryframes, 1.0f, 0);
 
-        ImGui::SeparatorText("ビームオブジェクト設定");
+        ImGui::SeparatorText("オブジェクト設定");
 
         // オブジェクト設定
-        ImGui::DragFloat3("表示位置オフセット", &data_.offset.x, 0.01f);
+        ImGui::DragFloat3("表示位置 (遠)", &data_.offset.x, 0.01f);
 
         ImGui::EndDisabled();
 

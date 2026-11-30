@@ -36,8 +36,10 @@ void OnoderaScene::Update() {
 	// プレイヤ―更新処理
 	player_->Update();
 
+	// エネルギーデータ取得
+	const PlayerEnergyData& energyData = player_->GetEnergyOutput()->GetEnergyData();
 	// 装備管理更新処理
-	EquipmentManager::GetInstance()->Update(player_->GetEnergyOutput()->GetShieldOutputRate(), player_->GetPlayerObject()->GetPosition());
+	EquipmentManager::GetInstance()->Update(energyData, player_->GetPlayerObject()->GetPosition());
 
 	TextManager::GetInstance()->UpdateAll();
 }

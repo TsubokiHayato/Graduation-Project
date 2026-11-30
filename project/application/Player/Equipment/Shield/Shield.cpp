@@ -180,11 +180,11 @@ void Shield::DrawImGui() {
         ImGui::DragFloat("リチャージ速度", &data_.rechargerate, 1.0f);
         editing |= ImGui::IsItemActive();
 
-        ImGui::SeparatorText("シールドオブジェクト設定");
+        ImGui::SeparatorText("オブジェクト設定");
         // オブジェクト設定
         ImGui::Checkbox("表示する", &data_.isvisible);
         editing |= ImGui::IsItemActive();
-        ImGui::DragFloat3("表示位置オフセット", &data_.offset.x, 0.01f);
+        ImGui::DragFloat3("表示位置 (シールド)", &data_.offset.x, 0.01f);
         editing |= ImGui::IsItemActive();
         // =========================================
         // 設定値が変更されたか判定
