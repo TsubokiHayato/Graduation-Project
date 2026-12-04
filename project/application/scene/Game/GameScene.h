@@ -128,4 +128,12 @@ private:
 	float finishTimer_ = 0.0f;                    // 勝敗が付いてからの経過（秒）
 	float finishDelaySec_ = 1.5f;                 // 勝敗が付いてからフェードアウトを始めるまで（やられた様子を見せる）
 	bool fadeStarted_ = false;
+
+	std::vector<std::unique_ptr<TuboEngine::Object3d>> pillars_;
+
+	// 柱の設置設定
+	int virticalPillarCount_ = 3; // 垂直方向の柱の数
+	int horizontalPillarCount_ = 3; // 水平方向の柱の数
+	float pillarSpacing_ = 20.0f; // 柱の間隔
+	TuboEngine::Math::Vector3 centerPosition_ = { 0.0f, 0.0f, 0.0f }; // 中心位置
 };

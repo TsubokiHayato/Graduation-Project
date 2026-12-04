@@ -71,6 +71,32 @@ void GameScene::Initialize() {
 	terrain_->SetScale({stageRadius_, 1.0f, stageRadius_});
 	ApplyLight();
 
+	for (int i = 0; i < virticalPillarCount_; ++i)
+	{
+		for (int j = 0; j < horizontalPillarCount_; ++j)
+		{
+			TuboEngine::Math::Vector3 offset = {
+				(j - (horizontalPillarCount_ - 1) / 2.0f) * pillarSpacing_,
+				0.0f,
+				(i - (virticalPillarCount_ - 1) / 2.0f) * pillarSpacing_
+			};
+
+			// 中心位置なら配置しない
+			if (offset.x == 0.0f && offset.z == 0.0f)
+			{
+				continue;
+			}
+
+			auto pillar = std::make_unique<Object3d>();
+			pillar->Initialize("pillar/pillar.obj");
+			pillar->SetCamera(camera_->GetCamera());
+			pillar->SetPosition(centerPosition_ + offset);
+			pillar->SetScale({ 0.5f, 0.5f, 0.5f });
+
+			pillars_.push_back(std::move(pillar));
+		}
+	}
+
 	// ---- プレイヤー（Onodera） ----
 	player_ = std::make_unique<Player>();
 	player_->Initialize(camera_->GetCamera());
@@ -258,6 +284,11 @@ void GameScene::Update() {
 	reticle_.Update(dt);
 
 	terrain_->Update();
+	for (const auto& pillar : pillars_)
+	{
+		pillar->Update();
+	}
+
 	DrawStageCircle(stageRadius_, {0.6f, 0.6f, 0.6f, 1.0f});
 
 	TextManager::GetInstance()->UpdateAll();
@@ -376,6 +407,10 @@ void GameScene::UpdateWarning(float dt) {
 // =============================================================================
 void GameScene::Object3DDraw() {
 	terrain_->Draw();
+	for (const auto& pillar : pillars_)
+	{
+		pillar->Draw();
+	}
 	warningRenderer_.Draw(); // 地面に貼る警告範囲
 	boss_->Draw();
 	if (playerMech_.IsLoaded()) {

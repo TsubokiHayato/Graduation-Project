@@ -30,6 +30,8 @@ private:
 
 	std::unique_ptr<TuboEngine::Object3d> terrain_;
 
+	std::vector<std::unique_ptr<TuboEngine::Object3d>> pillars_;
+
 	std::unique_ptr<TuboEngine::SkyBox> skybox_;
 
 	TuboEngine::Math::Vector3 stageSize_ = { 10.0f, 0.1f, 10.0f };
@@ -40,4 +42,10 @@ private:
 	TuboEngine::Math::Vector3 position_ = { 0.0f, 0.0f, 0.0f };
 	float minRadius_ = 1.0f;
 	float maxRadius_ = 10.0f;
+
+	// 柱の設置設定
+	int virticalPillarCount_ = 3; // 垂直方向の柱の数
+	int horizontalPillarCount_ = 3; // 水平方向の柱の数
+	float pillarSpacing_ = 20.0f; // 柱の間隔
+	TuboEngine::Math::Vector3 centerPosition_ = { 0.0f, 0.0f, 0.0f }; // 中心位置
 };
