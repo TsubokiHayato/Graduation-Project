@@ -10,6 +10,7 @@
 #include <random>
 #include <string>
 #include <vector>
+#include "BossHPGauge.h"
 
 namespace TuboEngine {
 class Camera;
@@ -97,6 +98,9 @@ public:
 
 	// オブジェクトの描画
 	void Draw();
+
+	// UIの描画
+	void DrawUI();
 
 	// 状態の表示、各種パラメータの調整、JSON の保存
 	void DrawImGui();
@@ -421,4 +425,8 @@ private:
 	std::string deLastDamage_;      // 直近のダメージテストの結果
 
 	std::string deDataMessage_;     // 直近の保存・読み込みの結果
+
+	// ---- UI ----
+	// ボスHPゲージ
+	std::unique_ptr<BossHPGauge> hpGauge_;
 };

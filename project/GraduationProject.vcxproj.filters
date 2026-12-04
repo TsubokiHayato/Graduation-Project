@@ -99,6 +99,7 @@
     <ClCompile Include="BossHitShapes.cpp" />
     <ClCompile Include="BossWarning.cpp" />
     <ClCompile Include="BossWarningRenderer.cpp" />
+    <ClCompile Include="BossHPGauge.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="FadeScreen.h" />
@@ -176,5 +177,6 @@
     <ClInclude Include="application\scene\Tutorial\TutorialScene.h" />
     <ClInclude Include="BossWarning.h" />
     <ClInclude Include="BossWarningRenderer.h" />
+    <ClInclude Include="BossHPGauge.h" />
   </ItemGroup>
 </Project>

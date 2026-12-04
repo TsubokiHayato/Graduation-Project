@@ -4,6 +4,7 @@
 #include "TextManager.h"
 #include <cmath>
 #include "LineManager.h"
+#include "GameTime.h"
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
@@ -12,39 +13,86 @@ using namespace TuboEngine;
 
 namespace {
 	constexpr float kDegToRad = 3.14159265f / 180.0f;
-}
+
+	// ステージ（地面の円）をラインで描く
+	void DrawStageCircle(float radius, const TuboEngine::Math::Vector4& color) {
+		constexpr int kDivisions = 96;
+		constexpr float kTwoPi = 6.28318530718f;
+		LineManager* lm = LineManager::GetInstance();
+		for (int i = 0; i < kDivisions; ++i) {
+			const float a0 = kTwoPi * static_cast<float>(i) / kDivisions;
+			const float a1 = kTwoPi * static_cast<float>(i + 1) / kDivisions;
+			lm->DrawLine({ std::cos(a0) * radius, 0.0f, std::sin(a0) * radius }, { std::cos(a1) * radius, 0.0f, std::sin(a1) * radius }, color);
+		}
+	}
+} // namespace
+
 
 // =============================================================================
 //  Initialize
 // =============================================================================
 void SatouScene::Initialize() {
 	// ※ Camera はグローバルにも前方宣言があるため TuboEngine:: を明示する。
-	camera_ = std::make_unique<TuboEngine::Camera>();
-	// 真上寄りに引いて、XZ平面の判定が見やすい位置にする
-	camera_->SetTranslate({ 0.0f, 18.0f, -12.0f });
-	camera_->setRotation({ 1.0f, 0.0f, 0.0f });
-	camera_->setScale({ 1.0f, 1.0f, 1.0f });
-	camera_->Update();
-
+	camera_ = std::make_unique<TuboEngine::UniversalCamera>();
+	SetupCamera();
 	debugCamera_ = std::make_unique<DebugCamera>();
 
 	axis_ = std::make_unique<Object3d>();
 	axis_->Initialize("axis/axis.obj");
-	axis_->SetCamera(camera_.get());
+	axis_->SetCamera(camera_->GetCamera());
 	axis_->SetPosition({ 0.0f, 0.0f, 0.0f });
 
-	warningRenderer_.Initialize(camera_.get());
+	warningRenderer_.Initialize(camera_->GetCamera());
+
+	boss_ = std::make_unique<Boss>();
+	boss_->Initialize(camera_->GetCamera(), { 0.0f, 0.0f, 0.0f });
+	boss_->SetStageRadius(stageRadius_);
+
+	player_ = std::make_unique<Player>();
+	player_->Initialize(camera_->GetCamera());
+	// ボスを中心に旋回させる
+	player_->SetOrbitCenter(boss_->GetCenter());
+	player_->SetDistanceRange(minDistance_, stageRadius_);
+	
+	
+	// 攻撃が当たったら自機にダメージ（無敵・ダッシュ中の判定は Player 側で行う）
+	boss_->SetHitCallback([this](float damage) { player_->TakeDamage(damage); });
+
+	// 追従先 = 自機、ロックオン先 = ボス。
+	// ロックオン中のカメラは「自機の後ろから、ボスの方向」を向くので、ボス → 自機 → カメラ が一直線に並ぶ
+	camera_->AddTarget("player", [this] { return player_->GetPosition(); });
+	camera_->AddTarget("boss", [this] { return boss_->GetCenter(); });
+	camera_->SetTarget("player", 0.0f);
+	camera_->SetViewMode(TuboEngine::UniversalCamera::ViewMode::Behind, 0.0f);
+	camera_->LockOn("boss", 0.0f);
+	camera_->Update(0.0f);
 }
 
 // =============================================================================
 //  Update
 // =============================================================================
 void SatouScene::Update() {
-	camera_->Update();
-	debugCamera_->Update(camera_.get());
+	const float dt = TuboEngine::Time::DeltaTime();
+
+	// カメラ（ボス → 自機 → カメラ の一直線）。
+	// Object3d は Update 時のカメラで行列を作るので、オブジェクトより先に更新する（追従は前フレームの位置）
+	camera_->Update(dt);
+	debugCamera_->Update(camera_->GetCamera());
 	axis_->Update();
 	warning_.Update((1.0f / 60.0f) * warnTimeScale_);
 	warningRenderer_.Update(warning_);
+
+	// プレイヤ―更新処理（移動・ダッシュ・HP）。ボスを中心に旋回する
+	player_->SetOrbitCenter(boss_->GetCenter());
+	player_->SetDistanceRange(minDistance_, stageRadius_);
+	player_->Update();
+
+	// ボス：自機の位置と大きさを渡して更新（攻撃範囲のラインもここで描かれる）
+	const Math::Vector3 playerPos = player_->GetPlayerData().transform.translate; // 位置の取り方は、前回直した方（モデルから取る形）に揃える
+	boss_->SetStageRadius(stageRadius_);
+	boss_->SetTarget(playerPos, playerRadius_);
+	boss_->Update(dt);
+	DrawStageCircle(stageRadius_, { 0.6f, 0.6f, 0.6f, 1.0f });
 
 	TextManager::GetInstance()->UpdateAll();
 }
@@ -54,12 +102,13 @@ void SatouScene::Update() {
 // =============================================================================
 void SatouScene::Object3DDraw() {
 	axis_->Draw();
-
+	// プレイヤ―描画処理
+	player_->Draw();
 	using namespace BossHitDebug;
 	using Vec3 = TuboEngine::Math::Vector3;
 
-	const Vec3 boss = { 0.0f, 0.0f, 0.0f };
-	const Vec3 player = { playerX_, 0.0f, playerZ_ };
+	const Vec3 boss = boss_->GetCenter();
+	const Vec3 player = player_->GetPlayerObject()->GetPosition();
 
 	// 角度(度) → 向きベクトル（0度 = +Z、時計回りに増える）
 	auto dirOf = [](float deg) { return Vec3{ std::sin(deg * kDegToRad), 0.0f, std::cos(deg * kDegToRad) }; };
@@ -109,9 +158,37 @@ void SatouScene::Object3DDraw() {
 
 void SatouScene::SpriteDraw() {
 	TextManager::GetInstance()->DrawAll();
+	// ボスHPゲージの描画
+	boss_->DrawUI();
 }
 
 void SatouScene::ParticleDraw() {}
+
+void SatouScene::SetupCamera()
+{
+	// 仕様書の値：自機の後方 10m、注視点は自機から 45% ボス寄り・高さ 2.5m、追従の速さ 8、画角 60°
+	constexpr float kBackDistance = 10.0f; // 自機からカメラまでの水平距離
+	constexpr float kPitchDeg = 20.0f;     // 見下ろす角度
+	constexpr float kLookRatio = 0.45f;    // 注視点を自機からボス寄りにする割合
+	constexpr float kDegToRad = 3.14159265f / 180.0f;
+	const float cosPitch = std::cos(kPitchDeg * kDegToRad);
+
+	TuboEngine::UniversalCamera::Preset& preset = camera_->GetPreset(TuboEngine::UniversalCamera::ViewMode::Behind);
+	preset.distance = kBackDistance / cosPitch; // 注視点からの距離（斜め）
+	preset.pitchDeg = kPitchDeg;
+	preset.yawOffsetDeg = 0.0f; // 真後ろからずらさない（ずらすと一直線にならない）
+	preset.lookHeight = 2.5f;   // 注視点の高さ
+	preset.shoulder = 0.0f;     // 肩越しの横ずれなし（ずらすと一直線にならない）
+	preset.lookAhead = 0.0f;
+	preset.followYaw = true;
+	preset.followSpeed = 8.0f; // 追従の速さ
+	preset.fovDeg = 60.0f;     // 画角
+
+	// 注視点がボス寄りにずれた分だけカメラを引き、自機とカメラの水平距離を一定（kBackDistance）に保つ
+	camera_->lockOnLookWeight = kLookRatio;
+	camera_->lockOnExtraDistance = kLookRatio / cosPitch;
+	camera_->lockOnMaxExtraDistance = 1000.0f;
+}
 
 // =============================================================================
 //  ImGui（Debug ビルドのみ）
@@ -119,8 +196,15 @@ void SatouScene::ParticleDraw() {}
 void SatouScene::ImGuiDraw() {
 #ifdef USE_IMGUI
 	axis_->DrawImGui("3D Object : axis");
+	if (ImGui::Begin("Player")) {
+		ImGui::DragFloat("Stage radius", &stageRadius_, 0.1f, 1.0f, 100.0f);
+		ImGui::DragFloat("Min distance", &minDistance_, 0.1f, 0.0f, stageRadius_);
+		ImGui::Separator();
+		player_->DrawImGui();
+	}
+	boss_->DrawImGui();
+	//ImGui::Begin("BossHit Test");
 
-	ImGui::Begin("BossHit Test");
 
 	debugCamera_->DrawImGui();
 
@@ -174,6 +258,11 @@ void SatouScene::ImGuiDraw() {
 		ImGui::Text("progress: %.2f", warning_.GetProgress());
 		ImGui::TextColored(warnHitResult_ ? ImVec4(1, 0.2f, 0.2f, 1) : ImVec4(0.7f, 0.7f, 0.7f, 1),
 			"last hit: %s", warnHitResult_ ? "HIT" : "MISS");
+	}
+	if (ImGui::CollapsingHeader("Boss -> Player", ImGuiTreeNodeFlags_DefaultOpen)) {
+		ImGui::DragFloat("Stage radius", &stageRadius_, 0.1f, 1.0f, 100.0f);
+		ImGui::Text("hits: %d  last: %.1f  total: %.1f", bossHitCount_, lastBossDamage_, totalBossDamage_);
+		if (ImGui::Button("Reset hits")) { bossHitCount_ = 0; lastBossDamage_ = 0.0f; totalBossDamage_ = 0.0f; }
 	}
 	ImGui::End();
 #endif

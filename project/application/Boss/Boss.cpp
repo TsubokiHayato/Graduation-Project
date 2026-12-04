@@ -73,6 +73,10 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 
 	// 攻撃・形態のデータを読み込んで戦闘を始める（ファイルが無ければコードの初期値）
 	LoadData();
+
+	// HPゲージの生成・初期化
+	hpGauge_ = std::make_unique<BossHPGauge>();
+	hpGauge_->Initialize();
 }
 
 // =============================================================================
@@ -132,6 +136,11 @@ void Boss::Update(float deltaTime) {
 	// オブジェクトの更新
 	object_->Update();
 	core_->Update();
+
+	// HPゲージの更新
+	if (hpGauge_) {
+		hpGauge_->Update(GetHpRatio(), deltaTime);
+	}
 }
 
 void Boss::Draw() {
@@ -140,6 +149,13 @@ void Boss::Draw() {
 
 	if (look_.core.visible) {
 		core_->Draw();
+	}
+}
+
+void Boss::DrawUI()
+{
+	if (hpGauge_) {
+		hpGauge_->Draw();
 	}
 }
 
@@ -912,21 +928,33 @@ void Boss::DrawImGui() {
 
 	object_->DrawImGui("3D Object : Boss");
 
-	if (!ImGui::Begin("Boss")) {
+	// =========================
+   // ボス本体のウィンドウ
+   // =========================
 
-		ImGui::End();
+	if (ImGui::Begin("Boss")) {
 
-		return;
+		DrawImGuiStatus();
+
+		ImGui::Separator();
+
+		DrawImGuiData();
 	}
 
-	DrawImGuiStatus();
-
-	ImGui::Separator();
-
-	DrawImGuiData();
-
 	ImGui::End();
+	// =========================
+	// HPゲージ専用ウィンドウ
+	// =========================
 
+	if (hpGauge_) {
+
+		if (ImGui::Begin("Boss HP Gauge")) {
+
+			hpGauge_->DrawImGui();
+		}
+
+		ImGui::End();
+	}
 #endif
 }
 
@@ -1132,6 +1160,53 @@ void Boss::DrawImGuiData() {
 		if (auto* sweep = dynamic_cast<BossAttackSweep*>(FindAttack("Sweep")); sweep && sweep->GetParams().radius >= stageRadius_) {
 			ImGui::TextColored({1.0f, 0.3f, 0.3f, 1.0f}, "薙ぎ払いの半径がステージ半径(%.1f)以上です", stageRadius_);
 		}
+	}
+	// ---- HPゲージのテスト ----
+	ImGui::Separator();
+	ImGui::Text("HP Gauge Test");
+
+	// 背面からダメージを与える
+	auto damageByRatio = [this](float ratio) {
+
+		const float angle = GetFacingAngle() + kPi;
+
+		const Math::Vector3 from = {
+			center_.x + std::cos(angle) * 10.0f,
+			center_.y,
+			center_.z + std::sin(angle) * 10.0f
+		};
+
+		TakeDamage(GetMaxHp() * ratio, from);
+		};
+
+	// 最大HPの1%ダメージ
+	if (ImGui::Button("Damage 1%")) {
+		damageByRatio(0.01f);
+	}
+
+	ImGui::SameLine();
+
+	// 最大HPの5%ダメージ
+	if (ImGui::Button("Damage 5%")) {
+		damageByRatio(0.05f);
+	}
+
+	ImGui::SameLine();
+
+	// 最大HPの10%ダメージ
+	if (ImGui::Button("Damage 10%")) {
+		damageByRatio(0.1f);
+	}
+
+	ImGui::SameLine();
+
+	// 最大HPの30%ダメージ
+	if (ImGui::Button("Damage 30%")) {
+		damageByRatio(0.3f);
+	}
+
+	if (ImGui::Button("Reset HP Gauge")) {
+		Restart();
 	}
 #endif
 }
