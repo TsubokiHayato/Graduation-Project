@@ -158,6 +158,8 @@ void GameScene::StartIntro() {
 	boss_->StopAttack();
 	boss_->SetAutoAttack(false);
 	intro_.Start(player_->GetPlayerObject()->GetPosition());
+	// 演出中はシールドを 0 にして消しておく（ボスの正面のカットで手前の自機のシールドがボスに被るため）
+	EquipmentManager::GetInstance()->GetShield()->SetHold(true);
 	waitingBossStart_ = true;
 	bossStartTimer_ = 0.0f;
 }
@@ -182,6 +184,10 @@ void GameScene::Update() {
 	// ---- ボスの登場演出（カメラとボスの姿を動かすので、それぞれの Update より前） ----
 	intro_.Update(dt);
 	const bool introLocked = intro_.IsControlLocked();
+	// 操作できるようになったら、シールドの回復を始める
+	if (!introLocked) {
+		EquipmentManager::GetInstance()->GetShield()->SetHold(false);
+	}
 	UpdateBossStart(dt);
 
 	// ---- Q でボスにロックオン切り替え（ゼルダの注目）。演出中は受け付けない ----
