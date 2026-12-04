@@ -1,6 +1,7 @@
 #pragma once
 #include "JsonManager.h"
 #include "EquipmentData.h"
+#include "TransformJson.h"
 
 // JSONファイルのパス
 inline constexpr char kEquipmentJsonPath[] = "Resources/Equipment.json";
@@ -76,7 +77,7 @@ TUBO_JSON_DEFINE(AttackData, ATTACK_FIELDS)
 // =========================================
 #define MELEE_ATTACK_FIELDS(X) \
     X("attack", attack)        \
-    X("offset", offset)
+    X("transform", transform)
 
 TUBO_JSON_DEFINE(MeleeAttackData, MELEE_ATTACK_FIELDS)
 
@@ -85,7 +86,7 @@ TUBO_JSON_DEFINE(MeleeAttackData, MELEE_ATTACK_FIELDS)
 // =========================================
 #define RANGED_ATTACK_FIELDS(X) \
     X("attack", attack)         \
-    X("offset", offset)
+    X("transform", transform)   
 
 TUBO_JSON_DEFINE(RangedAttackData, RANGED_ATTACK_FIELDS)
 

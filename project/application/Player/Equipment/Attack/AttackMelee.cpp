@@ -29,9 +29,9 @@ void AttackMelee::Initialize(const MeleeAttackData& data, TuboEngine::Camera* ca
 void AttackMelee::Update(const TuboEngine::Math::Vector3& playerPosition) {
     // プレイヤーの位置 + オフセット
     TuboEngine::Math::Vector3 position{
-        playerPosition.x + data_.offset.x,
-        playerPosition.y + data_.offset.y,
-        playerPosition.z + data_.offset.z
+        playerPosition.x + data_.transform.translate.x,
+        playerPosition.y + data_.transform.translate.y,
+        playerPosition.z + data_.transform.translate.z
     };
 
     object_->SetPosition(position);
@@ -120,7 +120,8 @@ void AttackMelee::DrawImGui() {
         int oldActiveFrames = data_.attack.activeframes;
         int oldRecoveryFrames = data_.attack.recoveryframes;
 
-        auto oldOffset = data_.offset;
+        // Transformの変更前の値を保存
+        auto oldTransform = data_.transform;
 
         // 攻撃中は設定変更不可
         bool isAttacking = data_.attack.state != AttackState::None;
@@ -137,7 +138,9 @@ void AttackMelee::DrawImGui() {
         ImGui::SeparatorText("オブジェクト設定");
 
         // オブジェクト設定
-        ImGui::DragFloat3("表示位置（近）", &data_.offset.x, 0.01f);
+        ImGui::DragFloat3("位置（近）", &data_.transform.translate.x, 0.01f);
+        ImGui::DragFloat3("回転（近）", &data_.transform.rotate.x, 0.01f);
+        ImGui::DragFloat3("スケール（近）", &data_.transform.scale.x, 0.01f);
 
         ImGui::EndDisabled();
 
@@ -148,9 +151,20 @@ void AttackMelee::DrawImGui() {
             oldStartupFrames != data_.attack.startupframes ||
             oldActiveFrames != data_.attack.activeframes ||
             oldRecoveryFrames != data_.attack.recoveryframes ||
-            oldOffset.x != data_.offset.x ||
-            oldOffset.y != data_.offset.y ||
-            oldOffset.z != data_.offset.z;
+            // 位置
+            oldTransform.translate.x != data_.transform.translate.x ||
+            oldTransform.translate.y != data_.transform.translate.y ||
+            oldTransform.translate.z != data_.transform.translate.z ||
+
+            // 回転
+            oldTransform.rotate.x != data_.transform.rotate.x ||
+            oldTransform.rotate.y != data_.transform.rotate.y ||
+            oldTransform.rotate.z != data_.transform.rotate.z ||
+
+            // スケール
+            oldTransform.scale.x != data_.transform.scale.x ||
+            oldTransform.scale.y != data_.transform.scale.y ||
+            oldTransform.scale.z != data_.transform.scale.z;
 
         // 現在の攻撃力を更新
         data_.attack.damage = effectivemaxdamage_;

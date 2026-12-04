@@ -2,6 +2,7 @@
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
+#include "Input.h"
 
 using namespace TuboEngine;
 
@@ -21,22 +22,19 @@ void AttackRanged::Initialize(const RangedAttackData& data, TuboEngine::Camera* 
     // 初期値設定
     effectivemaxdamage_ = 0.0f;
     isediting_ = false;
+    chargeOffset_ = { 0.0f, 3.0f, 0.0f };
 }
 
 // =============================================================================
 // 更新処理
 // =============================================================================
 void AttackRanged::Update(const TuboEngine::Math::Vector3& playerPosition) {
-    // プレイヤーの位置 + オフセット
-    TuboEngine::Math::Vector3 position{
-        playerPosition.x + data_.offset.x,
-        playerPosition.y + data_.offset.y,
-        playerPosition.z + data_.offset.z
-    };
 
-    object_->SetPosition(position);
+    UpdatePosition(playerPosition);
+
     object_->Update();
 }
+
 
 // =============================================================================
 // 描画処理
@@ -65,10 +63,55 @@ void AttackRanged::SetOutputRate(float outputRate) {
     // 現在の攻撃力を最大値以内に収める
     data_.attack.damage = std::min(data_.attack.damage, effectivemaxdamage_);
 }
+//
+//void AttackRanged::UpdateCharge(float deltaTime) {
+//    Input* input = Input::GetInstance();
+//    // Rキーを押した瞬間
+//    if (input->TriggerKey(DIK_R)) {
+//        isCharging_ = true;
+//        chargeTimer_ = 0.0f;
+//    }
+//
+//    // チャージ中
+//    if (isCharging_) {
+//
+//        // Rキーを離したらチャージ終了
+//        if (!input->PushKey(DIK_R)) {
+//            isCharging_ = false;
+//            chargeTimer_ = 0.0f;
+//            return;
+//        }
+//
+//        // チャージ時間を加算
+//        chargeTimer_ += deltaTime;
+//    }
+//}
 
-// =============================================================================
-// ImGui
-// =============================================================================
+void AttackRanged::UpdatePosition(
+    const TuboEngine::Math::Vector3& playerPosition) {
+
+    Input* input = Input::GetInstance();
+
+    TuboEngine::Math::Vector3 offset{};
+
+    // Rキーを押している間
+    if (input->PushKey(DIK_R)) {
+        offset = chargeOffset_;
+    }
+    // 通常時
+    else {
+        offset = data_.transform.translate;
+    }
+
+    // プレイヤー位置を基準に配置
+    TuboEngine::Math::Vector3 position{
+        playerPosition.x + offset.x,
+        playerPosition.y + offset.y,
+        playerPosition.z + offset.z
+    };
+
+    object_->SetPosition(position);
+}
 
 // =============================================================================
 // ImGui
@@ -122,7 +165,8 @@ void AttackRanged::DrawImGui() {
         int oldActiveFrames = data_.attack.activeframes;
         int oldRecoveryFrames = data_.attack.recoveryframes;
 
-        auto oldOffset = data_.offset;
+        // Transformの変更前の値を保存
+        auto oldTransform = data_.transform;
 
         // 攻撃中は設定変更不可
         bool isAttacking = data_.attack.state != AttackState::None;
@@ -139,7 +183,9 @@ void AttackRanged::DrawImGui() {
         ImGui::SeparatorText("オブジェクト設定");
 
         // オブジェクト設定
-        ImGui::DragFloat3("表示位置 (遠)", &data_.offset.x, 0.01f);
+        ImGui::DragFloat3("位置 (遠)", &data_.transform.translate.x, 0.01f);
+        ImGui::DragFloat3("回転 (遠)", &data_.transform.rotate.x, 0.01f);
+        ImGui::DragFloat3("スケール (遠)", &data_.transform.scale.x, 0.01f);
 
         ImGui::EndDisabled();
 
@@ -150,9 +196,18 @@ void AttackRanged::DrawImGui() {
             oldStartupFrames != data_.attack.startupframes ||
             oldActiveFrames != data_.attack.activeframes ||
             oldRecoveryFrames != data_.attack.recoveryframes ||
-            oldOffset.x != data_.offset.x ||
-            oldOffset.y != data_.offset.y ||
-            oldOffset.z != data_.offset.z;
+            // 位置
+            oldTransform.translate.x != data_.transform.translate.x ||
+            oldTransform.translate.y != data_.transform.translate.y ||
+            oldTransform.translate.z != data_.transform.translate.z ||
+            // 回転
+            oldTransform.rotate.x != data_.transform.rotate.x ||
+            oldTransform.rotate.y != data_.transform.rotate.y ||
+            oldTransform.rotate.z != data_.transform.rotate.z ||
+            // スケール
+            oldTransform.scale.x != data_.transform.scale.x ||
+            oldTransform.scale.y != data_.transform.scale.y ||
+            oldTransform.scale.z != data_.transform.scale.z;
 
         // 現在の攻撃力を更新
         data_.attack.damage = effectivemaxdamage_;

@@ -19,6 +19,13 @@ public:
     void ApplySettings(const RangedAttackData& data);
     // エネルギー出力率設定
     void SetOutputRate(float outputRate);
+
+
+    // チャージ処理
+   // void UpdateCharge(float deltaTime);
+
+    // オブジェクトの位置更新
+    void UpdatePosition(const TuboEngine::Math::Vector3& playerPosition);
 private:
     // 遠距離攻撃データ
     RangedAttackData data_{};
@@ -28,6 +35,15 @@ private:
     float effectivemaxdamage_ = 0.0f;
     // ImGuiで設定編集中かどうか
     bool isediting_ = false;
+
+
+    //// チャージ状態
+    //bool isCharging_ = false;
+    //float chargeTimer_ = 0.0f;
+
+    // Rキーを押している間の追従位置
+    TuboEngine::Math::Vector3 chargeOffset_{};
+
 public:
     // データ取得
     RangedAttackData GetRangedAttackData() const { return data_; }

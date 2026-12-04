@@ -113,10 +113,24 @@ JsonManager::Json EquipmentDataJson::ToRoundedJson(const EquipmentData& data) {
     json["attack"]["melee"]["attack"]["activeframes"] = meleeAttack.activeframes;
     json["attack"]["melee"]["attack"]["recoveryframes"] = meleeAttack.recoveryframes;
 
-    json["attack"]["melee"]["offset"] = TuboEngine::Math::Vector3{
-    static_cast<float>(Round3(data.melee.offset.x)),
-    static_cast<float>(Round3(data.melee.offset.y)),
-    static_cast<float>(Round3(data.melee.offset.z))
+    const auto& meleeTransform = data.melee.transform;
+
+    json["attack"]["melee"]["transform"]["translate"] = TuboEngine::Math::Vector3{
+        static_cast<float>(Round3(meleeTransform.translate.x)),
+        static_cast<float>(Round3(meleeTransform.translate.y)),
+        static_cast<float>(Round3(meleeTransform.translate.z))
+    };
+
+    json["attack"]["melee"]["transform"]["rotate"] = TuboEngine::Math::Vector3{
+        static_cast<float>(Round3(meleeTransform.rotate.x)),
+        static_cast<float>(Round3(meleeTransform.rotate.y)),
+        static_cast<float>(Round3(meleeTransform.rotate.z))
+    };
+
+    json["attack"]["melee"]["transform"]["scale"] = TuboEngine::Math::Vector3{
+        static_cast<float>(Round3(meleeTransform.scale.x)),
+        static_cast<float>(Round3(meleeTransform.scale.y)),
+        static_cast<float>(Round3(meleeTransform.scale.z))
     };
 
     // =========================================
@@ -131,11 +145,25 @@ JsonManager::Json EquipmentDataJson::ToRoundedJson(const EquipmentData& data) {
     json["attack"]["ranged"]["attack"]["activeframes"] = rangedAttack.activeframes;
     json["attack"]["ranged"]["attack"]["recoveryframes"] = rangedAttack.recoveryframes;
 
-    // Offset
-    json["attack"]["ranged"]["offset"] = TuboEngine::Math::Vector3{
-        static_cast<float>(Round3(data.ranged.offset.x)),
-        static_cast<float>(Round3(data.ranged.offset.y)),
-        static_cast<float>(Round3(data.ranged.offset.z))
+    // Transform
+    const auto& rangedTransform = data.ranged.transform;
+
+    json["attack"]["ranged"]["transform"]["translate"] = TuboEngine::Math::Vector3{
+        static_cast<float>(Round3(rangedTransform.translate.x)),
+        static_cast<float>(Round3(rangedTransform.translate.y)),
+        static_cast<float>(Round3(rangedTransform.translate.z))
+    };
+
+    json["attack"]["ranged"]["transform"]["rotate"] = TuboEngine::Math::Vector3{
+        static_cast<float>(Round3(rangedTransform.rotate.x)),
+        static_cast<float>(Round3(rangedTransform.rotate.y)),
+        static_cast<float>(Round3(rangedTransform.rotate.z))
+    };
+
+    json["attack"]["ranged"]["transform"]["scale"] = TuboEngine::Math::Vector3{
+        static_cast<float>(Round3(rangedTransform.scale.x)),
+        static_cast<float>(Round3(rangedTransform.scale.y)),
+        static_cast<float>(Round3(rangedTransform.scale.z))
     };
 
     return json;

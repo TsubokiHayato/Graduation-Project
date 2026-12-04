@@ -182,6 +182,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\Player\PlayerEnergyOutput.h" />
     <ClInclude Include="application\Player\PlayerHP.h" />
     <ClInclude Include="application\Player\PlayerMovement.h" />
+    <ClInclude Include="application\Player\TransformJson.h" />
     <ClInclude Include="BossWarning.h" />
     <ClInclude Include="BossWarningRenderer.h" />
     <ClInclude Include="EngineCore\engine\Collider\BossHitDebugDraw.h" />
