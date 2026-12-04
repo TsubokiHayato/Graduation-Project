@@ -170,6 +170,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\Player\BoosterParticlePSO.h" />
     <ClInclude Include="application\Player\Equipment\Attack\AttackMelee.h" />
     <ClInclude Include="application\Player\Equipment\Attack\AttackRanged.h" />
+    <ClInclude Include="application\Player\Equipment\Attack\AttackRangedCollider.h" />
     <ClInclude Include="application\Player\Equipment\EquipmentData.h" />
     <ClInclude Include="application\Player\Equipment\EquipmentDataJson.h" />
     <ClInclude Include="application\Player\Equipment\EquipmentManager.h" />

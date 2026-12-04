@@ -1,6 +1,7 @@
 #pragma once
 #include "EquipmentData.h"
 #include "Object3d.h"
+#include "AttackRangedCollider.h"
 
 // =========================================
 // 遠距離攻撃クラス
@@ -27,8 +28,10 @@ private:
     RangedAttackData data_{};
     // ビームオブジェクト
     std::unique_ptr<TuboEngine::Object3d> object_;
+    // 当たり判定
+    std::unique_ptr<AttackRangedCollider> collider_;
     // 出力率適用後の最大攻撃力
-    float effectivemaxdamage_ = 0.0f;
+    float effectivemaxdamage_;
     // ImGuiで設定編集中かどうか
     bool isediting_ = false;
 
@@ -42,4 +45,6 @@ public:
     TuboEngine::Object3d* GetRangedObject() const { return object_.get(); }
     // 編集中かどうか
     bool IsEditing() const { return isediting_; }
+	// 出力率適用後の攻撃力を取得
+	float GetEffectiveMaxDamage() const { return effectivemaxdamage_; }
 };

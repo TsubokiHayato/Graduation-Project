@@ -22,7 +22,18 @@ void AttackRanged::Initialize(const RangedAttackData& data, TuboEngine::Camera* 
     // 初期値設定
     effectivemaxdamage_ = 0.0f;
     isediting_ = false;
+
+    // 攻撃中のオフセット
     chargeOffset_ = { 0.0f, 3.0f, 0.0f };
+
+    // 当たり判定の生成
+    collider_ = std::make_unique<AttackRangedCollider>();
+    // 当たり判定の初期化
+    collider_->Initialize();
+    // 当たり判定の半径
+    collider_->SetRadius(1.5f);
+    // 初期位置をオブジェクトに合わせる
+    collider_->SetCenterPosition(object_->GetPosition());
 }
 
 // =============================================================================
@@ -66,6 +77,9 @@ void AttackRanged::SetOutputRate(float outputRate) {
     data_.attack.damage = std::min(data_.attack.damage, effectivemaxdamage_);
 }
 
+// =============================================================================
+// オブジェクトの位置更新
+// =============================================================================
 void AttackRanged::UpdatePosition(const TuboEngine::Transform& transform) {
 
     Input* input = Input::GetInstance();
@@ -89,6 +103,27 @@ void AttackRanged::UpdatePosition(const TuboEngine::Transform& transform) {
     };
 
     object_->SetPosition(position);
+
+    // 当たり判定の位置を更新
+  /*  if (collider_) {
+        collider_->SetCenterPosition(object_->GetPosition());
+        collider_->Draw();
+    }*/
+
+    // 当たり判定の位置とサイズを更新
+    if (collider_) {
+        collider_->SetCenterPosition(object_->GetPosition());
+        // Z方向のスケール比を計算
+        float scaleRatio = data_.transform.scale.z;
+        // Rキーを押している間
+        if (input->PushKey(DIK_R)) {
+            scaleRatio += 3.0f;
+        }
+        // 基準半径にスケール比を適用
+        collider_->SetRadius(1.5f * scaleRatio);
+        // 当たり判定を描画
+        collider_->Draw();
+    }
 }
 
 // =============================================================================

@@ -250,5 +250,8 @@
     <ClInclude Include="application\Player\TransformJson.h">
       <Filter>application\Player</Filter>
     </ClInclude>
+    <ClInclude Include="application\Player\Equipment\Attack\AttackRangedCollider.h">
+      <Filter>application\Player\Equipment\Attack</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>
