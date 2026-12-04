@@ -28,10 +28,12 @@ void AttackRanged::Initialize(const RangedAttackData& data, TuboEngine::Camera* 
 // =============================================================================
 // 更新処理
 // =============================================================================
-void AttackRanged::Update(const TuboEngine::Math::Vector3& playerPosition) {
+void AttackRanged::Update(const TuboEngine::Transform& transform) {
 
-    UpdatePosition(playerPosition);
+    UpdatePosition(transform);
 
+	object_->SetRotation(data_.transform.rotate);
+	object_->SetScale(data_.transform.scale);
     object_->Update();
 }
 
@@ -63,32 +65,8 @@ void AttackRanged::SetOutputRate(float outputRate) {
     // 現在の攻撃力を最大値以内に収める
     data_.attack.damage = std::min(data_.attack.damage, effectivemaxdamage_);
 }
-//
-//void AttackRanged::UpdateCharge(float deltaTime) {
-//    Input* input = Input::GetInstance();
-//    // Rキーを押した瞬間
-//    if (input->TriggerKey(DIK_R)) {
-//        isCharging_ = true;
-//        chargeTimer_ = 0.0f;
-//    }
-//
-//    // チャージ中
-//    if (isCharging_) {
-//
-//        // Rキーを離したらチャージ終了
-//        if (!input->PushKey(DIK_R)) {
-//            isCharging_ = false;
-//            chargeTimer_ = 0.0f;
-//            return;
-//        }
-//
-//        // チャージ時間を加算
-//        chargeTimer_ += deltaTime;
-//    }
-//}
 
-void AttackRanged::UpdatePosition(
-    const TuboEngine::Math::Vector3& playerPosition) {
+void AttackRanged::UpdatePosition(const TuboEngine::Transform& transform) {
 
     Input* input = Input::GetInstance();
 
@@ -105,9 +83,9 @@ void AttackRanged::UpdatePosition(
 
     // プレイヤー位置を基準に配置
     TuboEngine::Math::Vector3 position{
-        playerPosition.x + offset.x,
-        playerPosition.y + offset.y,
-        playerPosition.z + offset.z
+        transform.translate.x + offset.x,
+        transform.translate.y + offset.y,
+        transform.translate.z + offset.z
     };
 
     object_->SetPosition(position);

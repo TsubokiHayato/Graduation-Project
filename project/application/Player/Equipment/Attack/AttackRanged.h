@@ -10,7 +10,7 @@ public:
     // 初期化処理
     void Initialize(const RangedAttackData& data, TuboEngine::Camera* camera);
     // 更新処理
-    void Update(const TuboEngine::Math::Vector3& playerPosition);
+    void Update(const TuboEngine::Transform& transform);
     // 描画処理
     void Draw();
     // ImGui
@@ -18,14 +18,10 @@ public:
     // 設定反映
     void ApplySettings(const RangedAttackData& data);
     // エネルギー出力率設定
-    void SetOutputRate(float outputRate);
-
-
-    // チャージ処理
-   // void UpdateCharge(float deltaTime);
+    void SetOutputRate(float outputRate);   
 
     // オブジェクトの位置更新
-    void UpdatePosition(const TuboEngine::Math::Vector3& playerPosition);
+    void UpdatePosition(const TuboEngine::Transform& transform);
 private:
     // 遠距離攻撃データ
     RangedAttackData data_{};
@@ -35,11 +31,6 @@ private:
     float effectivemaxdamage_ = 0.0f;
     // ImGuiで設定編集中かどうか
     bool isediting_ = false;
-
-
-    //// チャージ状態
-    //bool isCharging_ = false;
-    //float chargeTimer_ = 0.0f;
 
     // Rキーを押している間の追従位置
     TuboEngine::Math::Vector3 chargeOffset_{};
