@@ -76,4 +76,12 @@ private:
 	// ---- 装備（Onodera のシールド）。EquipmentManager はシングルトンなので Finalize で片付ける ----
 	EquipmentData equipmentData_{};
 	std::unique_ptr<EquipmentDataJson> equipmentDataJson_;
+
+	std::vector<std::unique_ptr<TuboEngine::Object3d>> pillars_;
+
+	// 柱の設置設定
+	int virticalPillarCount_ = 3; // 垂直方向の柱の数
+	int horizontalPillarCount_ = 3; // 水平方向の柱の数
+	float pillarSpacing_ = 20.0f; // 柱の間隔
+	TuboEngine::Math::Vector3 centerPosition_ = { 0.0f, 0.0f, 0.0f }; // 中心位置
 };
