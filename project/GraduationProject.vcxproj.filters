@@ -111,6 +111,8 @@
       <Filter>application\audio</Filter>
     </ClCompile>
     <ClCompile Include="application\Boss\Boss.cpp" />
+    <ClCompile Include="application\Boss\Fx\BossFxPSO.cpp" />
+    <ClCompile Include="application\Boss\Fx\BossFxRenderer.cpp" />
     <ClCompile Include="application\Boss\BossAttackOmniBomb.cpp" />
     <ClCompile Include="application\Boss\BossAttackState.cpp" />
     <ClCompile Include="application\Boss\BossAttackLockOnBeam.cpp" />
@@ -234,6 +236,8 @@
     <ClInclude Include="EngineCore\engine\Collider\BossHitShapes.h" />
     <ClInclude Include="EngineCore\engine\Collider\BossHitDebugDraw.h" />
     <ClInclude Include="application\Boss\Boss.h" />
+    <ClInclude Include="application\Boss\Fx\BossFxPSO.h" />
+    <ClInclude Include="application\Boss\Fx\BossFxRenderer.h" />
     <ClInclude Include="application\Boss\BossAttackOmniBomb.h" />
     <ClInclude Include="application\Boss\BossAttackState.h" />
     <ClInclude Include="application\Boss\BossAttackLockOnBeam.h" />

@@ -1,9 +1,11 @@
 #include "BossAttackLockOnBeam.h"
 #include "Boss.h"
 #include "Easing.h"
+#include "Fx/BossFxRenderer.h"
 #include "LineManager.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -209,6 +211,103 @@ void BossAttackLockOnBeam::DrawLines(const Boss& boss) const {
 }
 
 // -----------------------------------------------------------------------------
+//  エフェクト
+// -----------------------------------------------------------------------------
+namespace {
+float Hash01(uint32_t n) {
+	n = (n << 13u) ^ n;
+	n = n * (n * n * 15731u + 789221u) + 1376312589u;
+	return static_cast<float>(n & 0x7fffffffu) / static_cast<float>(0x7fffffff);
+}
+float Smooth(float t) {
+	t = std::clamp(t, 0.0f, 1.0f);
+	return t * t * (3.0f - 2.0f * t);
+}
+} // namespace
+
+void BossAttackLockOnBeam::DrawFx(const Boss& boss, BossFxRenderer& fx) const {
+	using Blend = BossFxRenderer::Blend;
+	using FX = BossFxRenderer;
+	const Math::Vector3& c = boss.GetCenter();
+	const Math::Vector3 dir = {std::cos(aimAngle_), 0.0f, std::sin(aimAngle_)};
+	const float len = boss.GetStageRadius();
+	const float time = GetStepTimer();
+	// ビームの根元：頭の発射口（モデルが無いときは頭の前あたり）
+	const Math::Vector3 emitter = boss.GetModelNodePosition("BeamEmitter", {0.0f, 5.6f, 1.6f});
+	const Math::Vector3 groundStart = {emitter.x, c.y, emitter.z};
+	const Math::Vector3 farEnd = {c.x + dir.x * len, c.y + params_.beamHeight, c.z + dir.z * len};
+
+	switch (GetStep()) {
+	case Step::Telegraph:
+		if (!IsLocked()) {
+			const float trackT = params_.trackingTime > 0.0f ? std::clamp(time / params_.trackingTime, 0.0f, 1.0f) : 1.0f;
+			// 照準の先（自機までの距離のところ）
+			const Math::Vector3& p = boss.GetTargetPosition();
+			const float dist = std::clamp(std::sqrt((p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z)), 2.0f, len);
+			const Math::Vector3 aimGround = {c.x + dir.x * dist, c.y, c.z + dir.z * dist};
+			// レーザーサイト（ちらつく赤い細線）
+			const float flicker = 0.6f + 0.4f * std::sin(time * 40.0f);
+			fx.Beam(emitter, aimGround + Math::Vector3{0.0f, 1.0f, 0.0f}, 0.08f, FX::WithAlpha(FX::kRed, 1.0f * flicker));
+			// 足元の照準（回りながら縮む 4 つの弧）
+			const float rr = 1.6f - 0.6f * trackT;
+			for (int k = 0; k < 4; ++k) {
+				const float a0 = time * 3.0f + static_cast<float>(k) * kPi * 0.5f;
+				fx.GroundSector(Blend::Add, aimGround, rr - 0.12f, rr, a0, a0 + 0.9f, FX::WithAlpha(FX::kRed, 1.0f), FX::WithAlpha(FX::kRed, 1.0f), 6);
+			}
+			fx.Orb(emitter, 0.3f + 0.25f * trackT, FX::WithAlpha(FX::kRed, 0.9f), FX::kHot);
+		} else {
+			const float lockT = params_.evadeTime > 0.0f ? std::clamp((time - params_.trackingTime) / params_.evadeTime, 0.0f, 1.0f) : 1.0f;
+			const float blink = (static_cast<int>(lockT * 10.0f) % 2 == 0) ? 1.0f : 0.55f;
+			const float hw = params_.beamWidth * 0.5f;
+			// 照射範囲（＝判定の範囲）：点滅するうっすら塗り＋奥へ満ちる塗り＋赤い縁
+			fx.GroundBand(Blend::Alpha, groundStart, dir, len, params_.beamWidth, FX::WithAlpha(FX::kOrange, 0.18f * blink));
+			fx.GroundBand(Blend::Add, groundStart, dir, len * Smooth(lockT), params_.beamWidth, FX::WithAlpha(FX::kOrange, 0.3f));
+			const Math::Vector3 side = {-dir.z, 0.0f, dir.x};
+			for (float s : {1.0f, -1.0f}) {
+				fx.GroundBand(Blend::Add, groundStart + side * (s * (hw - 0.08f)), dir, len, 0.16f, FX::WithAlpha(FX::kRed, 1.0f));
+			}
+			// 中心のレーザーサイトは太く白く
+			fx.Beam(emitter, farEnd, 0.15f, FX::WithAlpha(FX::kHot, 1.0f));
+			// 発射口に光が集まる
+			fx.Orb(emitter, 0.6f + 1.0f * lockT, FX::WithAlpha(FX::kOrange, 1.0f + lockT), FX::kHot);
+		}
+		break;
+	case Step::Attack:
+	case Step::Recovery: {
+		float a = 1.0f;
+		if (GetStep() == Step::Recovery) {
+			a = params_.fadeTime > 0.0f ? 1.0f - std::clamp(time / params_.fadeTime, 0.0f, 1.0f) : 0.0f;
+			if (a <= 0.0f) {
+				break;
+			}
+		}
+		const float wob = 1.0f + 0.08f * std::sin(time * 60.0f);
+		const float w = params_.beamWidth;
+		// 光の柱：外側オレンジ → 白熱 → 白い芯
+		fx.Beam(emitter, farEnd, w * 1.0f * wob, FX::WithAlpha(FX::kOrange, 0.9f * a));
+		fx.Beam(emitter, farEnd, w * 0.55f * wob, FX::WithAlpha(FX::kHot, 1.0f * a));
+		fx.Beam(emitter, farEnd, w * 0.22f, FX::WithAlpha(FX::kWhite, 1.2f * a));
+		// 地面の焼け跡
+		fx.GroundBand(Blend::Add, groundStart, dir, len, w, FX::WithAlpha({1.0f, 0.3f, 0.05f, 1.0f}, 0.4f * a));
+		// 発射口の光
+		fx.Orb(emitter, 1.3f * wob, FX::WithAlpha(FX::kOrange, 1.5f * a), FX::kWhite);
+		// 火花（ビームに沿って。0.05 秒ごとに場所が変わる）
+		const uint32_t seed = static_cast<uint32_t>(time * 20.0f) * 97u;
+		const Math::Vector3 side = {-dir.z, 0.0f, dir.x};
+		for (uint32_t i = 0; i < 10; ++i) {
+			const float along = 2.0f + (len - 2.0f) * Hash01(seed + i * 3u);
+			const Math::Vector3 q = groundStart + dir * along + side * ((Hash01(seed + i * 3u + 1u) * 2.0f - 1.0f) * w * 0.5f) +
+			                        Math::Vector3{0.0f, 1.5f * Hash01(seed + i * 3u + 2u), 0.0f};
+			fx.Orb(q, 0.12f, FX::WithAlpha(FX::kOrange, 0.9f * a), FX::kHot, 6);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+// -----------------------------------------------------------------------------
 //  ImGui（固有パラメータ）
 // -----------------------------------------------------------------------------
 void BossAttackLockOnBeam::DrawImGuiParams() {
@@ -218,6 +317,8 @@ void BossAttackLockOnBeam::DrawImGuiParams() {
 	ImGui::DragFloat("Beam width", &params_.beamWidth, 0.05f, 0.1f, 20.0f);
 	ImGui::DragFloat("Fire time", &params_.fireTime, 0.05f, 0.05f, 10.0f);
 	ImGui::DragFloat("Tracking speed", &params_.trackingSpeed, 0.05f, 0.1f, 20.0f);
+	ImGui::DragFloat("Beam end height (ビームの先の高さ)", &params_.beamHeight, 0.05f, 0.0f, 10.0f);
+	ImGui::DragFloat("Fade time (ビームが消えるまで)", &params_.fadeTime, 0.05f, 0.0f, 3.0f);
 	ImGui::Text("Last hit : %s", lastHitResult_ ? "HIT" : "-");
 #endif
 }
