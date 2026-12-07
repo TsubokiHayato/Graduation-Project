@@ -22,6 +22,12 @@
     <Filter Include="application\scene\Game">
       <UniqueIdentifier>{5b8e2f4a-7c1d-4e9a-b3f6-2d8c0a6e4f11}</UniqueIdentifier>
     </Filter>
+    <Filter Include="application\scene\Result">
+      <UniqueIdentifier>{d3f1a8c6-2b7e-4c59-9a0d-6e4b8f2c1a75}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="application\scene\Tutorial">
+      <UniqueIdentifier>{b775bc90-80c5-4f3b-9f02-efe4784fd4e0}</UniqueIdentifier>
+    </Filter>
     <Filter Include="application\scene\Member">
       <UniqueIdentifier>{09b153f7-40cc-41a3-97cc-8cc43ae1aeab}</UniqueIdentifier>
     </Filter>
@@ -30,6 +36,9 @@
     </Filter>
     <Filter Include="application\audio">
       <UniqueIdentifier>{4eba0ed1-8bf0-4e44-bb0b-002251f11a3b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="application\Mech">
+      <UniqueIdentifier>{98d08aa7-5bb5-4194-80f2-a50c0a2cdb6e}</UniqueIdentifier>
     </Filter>
     <Filter Include="application\Player">
       <UniqueIdentifier>{6eeb9a5b-6727-433e-b49c-c6e44704a4cb}</UniqueIdentifier>
@@ -74,11 +83,26 @@
     <ClCompile Include="application\ui\Reticle.cpp">
       <Filter>application\ui</Filter>
     </ClCompile>
+    <ClCompile Include="application\ui\ReticleDataJson.cpp">
+      <Filter>application\ui</Filter>
+    </ClCompile>
     <ClCompile Include="application\scene\Member\TsubokiScene.cpp">
       <Filter>application\scene\Member</Filter>
     </ClCompile>
     <ClCompile Include="application\scene\Game\GameScene.cpp">
       <Filter>application\scene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="application\scene\Game\BossIntro.cpp">
+      <Filter>application\scene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="application\scene\Game\GameTitle.cpp">
+      <Filter>application\scene\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="application\scene\Result\ResultScene.cpp">
+      <Filter>application\scene\Result</Filter>
+    </ClCompile>
+    <ClCompile Include="application\scene\Tutorial\TutorialScene.cpp">
+      <Filter>application\scene\Tutorial</Filter>
     </ClCompile>
     <ClCompile Include="application\scene\Member\MiyamotoScene.cpp">
       <Filter>application\scene\Member</Filter>
@@ -90,6 +114,8 @@
       <Filter>application\audio</Filter>
     </ClCompile>
     <ClCompile Include="application\Boss\Boss.cpp" />
+    <ClCompile Include="application\Boss\Fx\BossFxPSO.cpp" />
+    <ClCompile Include="application\Boss\Fx\BossFxRenderer.cpp" />
     <ClCompile Include="application\Boss\BossAttackOmniBomb.cpp" />
     <ClCompile Include="application\Boss\BossAttackState.cpp" />
     <ClCompile Include="application\Boss\BossAttackLockOnBeam.cpp" />
@@ -107,6 +133,12 @@
     </ClCompile>
     <ClCompile Include="application\Player\PlayerHP.cpp">
       <Filter>application\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="application\Player\PlayerMech.cpp">
+      <Filter>application\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="application\Mech\MechModel.cpp">
+      <Filter>application\Mech</Filter>
     </ClCompile>
     <ClCompile Include="application\Player\PlayerMovement.cpp">
       <Filter>application\Player</Filter>
@@ -174,11 +206,29 @@
     <ClInclude Include="application\ui\Reticle.h">
       <Filter>application\ui</Filter>
     </ClInclude>
+    <ClInclude Include="application\ui\ReticleData.h">
+      <Filter>application\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="application\ui\ReticleDataJson.h">
+      <Filter>application\ui</Filter>
+    </ClInclude>
     <ClInclude Include="application\scene\Member\TsubokiScene.h">
       <Filter>application\scene\Member</Filter>
     </ClInclude>
     <ClInclude Include="application\scene\Game\GameScene.h">
       <Filter>application\scene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="application\scene\Game\BossIntro.h">
+      <Filter>application\scene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="application\scene\Game\GameTitle.h">
+      <Filter>application\scene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="application\scene\Result\ResultScene.h">
+      <Filter>application\scene\Result</Filter>
+    </ClInclude>
+    <ClInclude Include="application\scene\Tutorial\TutorialScene.h">
+      <Filter>application\scene\Tutorial</Filter>
     </ClInclude>
     <ClInclude Include="application\scene\Member\MiyamotoScene.h">
       <Filter>application\scene\Member</Filter>
@@ -192,6 +242,8 @@
     <ClInclude Include="EngineCore\engine\Collider\BossHitShapes.h" />
     <ClInclude Include="EngineCore\engine\Collider\BossHitDebugDraw.h" />
     <ClInclude Include="application\Boss\Boss.h" />
+    <ClInclude Include="application\Boss\Fx\BossFxPSO.h" />
+    <ClInclude Include="application\Boss\Fx\BossFxRenderer.h" />
     <ClInclude Include="application\Boss\BossAttackOmniBomb.h" />
     <ClInclude Include="application\Boss\BossAttackState.h" />
     <ClInclude Include="application\Boss\BossAttackLockOnBeam.h" />
@@ -213,6 +265,12 @@
     </ClInclude>
     <ClInclude Include="application\Player\PlayerHP.h">
       <Filter>application\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="application\Player\PlayerMech.h">
+      <Filter>application\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="application\Mech\MechModel.h">
+      <Filter>application\Mech</Filter>
     </ClInclude>
     <ClInclude Include="application\Player\PlayerMovement.h">
       <Filter>application\Player</Filter>

@@ -3,6 +3,7 @@
 #include "Vector4.h"
 
 class Boss;
+class BossFxRenderer;
 
 // =============================================================================
 //  BossAttackState
@@ -37,14 +38,18 @@ public:
 	void Enter(Boss& boss);
 	// 毎フレーム呼ぶ
 	void Update(Boss& boss, float deltaTime);
-	// 警告範囲などのライン描画（Update の後に呼ぶ）
+	// 警告範囲などのライン描画（Update の後に呼ぶ。デバッグ用。判定の範囲そのもの）
 	virtual void DrawLines(const Boss& boss) const { (void)boss; }
+	// 攻撃のエフェクト（予兆の危険範囲・ビーム・弾など）を積む。描画の直前に毎フレーム呼ぶ
+	virtual void DrawFx(const Boss& boss, BossFxRenderer& fx) const { (void)boss; (void)fx; }
 	// パラメータ調整用
 	void DrawImGui();
 
 	bool IsFinished() const { return step_ == Step::Finished; }
 	Step GetStep() const { return step_; }
 	float GetStepTimer() const { return stepTimer_; }
+	// 今の段階の長さ（秒）。モデルのアニメーションをこの長さに合わせて伸び縮みさせる
+	float GetCurrentStepDuration() const { return GetStepDuration(step_); }
 	CommonParams& GetCommonParams() { return common_; }
 
 protected:
@@ -70,6 +75,8 @@ protected:
 	// ---- 派生クラス向けの補助 ----
 	// 現在の段階の進み具合（0 → 1）
 	float StepProgress(float duration) const;
+	// 今の段階の進み具合（0 → 1。段階の長さは GetStepDuration で決まるもの）
+	float CurrentStepProgress() const { return StepProgress(GetStepDuration(step_)); }
 	// 今フレームの経過時間（速度倍率を反映済み）
 	float GetDeltaTime() const { return deltaTime_; }
 	// 地面に水平な円をラインで描く
@@ -77,9 +84,10 @@ protected:
 
 	CommonParams common_;
 
+	float GetStepDuration(Step step) const;
+
 private:
 	void ChangeStep(Boss& boss, Step next);
-	float GetStepDuration(Step step) const;
 
 	Step step_ = Step::Finished;
 	float stepTimer_ = 0.0f;

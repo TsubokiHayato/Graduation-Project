@@ -1,0 +1,144 @@
+{
+  "current": {
+    "arrowsize": 0.0,
+    "basecolor": [
+      1.0,
+      1.0,
+      1.0,
+      0.949999988079071
+    ],
+    "boostercolor": [
+      1.0,
+      0.25,
+      0.20000000298023224,
+      1.0
+    ],
+    "bracketlength": 40.0,
+    "bracketradius": 200.0,
+    "bracketthickness": 2.5,
+    "center": [
+      640.0,
+      360.0
+    ],
+    "crosssize": 28.0,
+    "crossthickness": 2.0,
+    "followspeed": 11.1,
+    "gap": 0.0,
+    "gaugeradius": 205.0,
+    "gaugethickness": 6.7,
+    "innerradius": 171.0,
+    "innerthickness": 1.5,
+    "lockoncolor": [
+      1.0,
+      0.20000000298023224,
+      0.20000000298023224,
+      1.0
+    ],
+    "lockonspeed": 8.0,
+    "meleecolor": [
+      1.0,
+      0.800000011920929,
+      0.10000000149011612,
+      1.0
+    ],
+    "movespeed": 14.0,
+    "outlinecolor": [
+      0.0,
+      0.0,
+      0.0,
+      0.699999988079071
+    ],
+    "outlinewidth": 1.0,
+    "rangedcolor": [
+      0.20000000298023224,
+      0.8500000238418579,
+      0.30000001192092896,
+      1.0
+    ],
+    "screenmargin": 220.0,
+    "segment": 7.7,
+    "shieldcolor": [
+      0.20000000298023224,
+      0.6000000238418579,
+      1.0,
+      1.0
+    ],
+    "trackcolor": [
+      0.6000000238418579,
+      0.6000000238418579,
+      0.6000000238418579,
+      0.3499999940395355
+    ]
+  },
+  "default": {
+    "arrowsize": 14.0,
+    "basecolor": [
+      1.0,
+      1.0,
+      1.0,
+      0.949999988079071
+    ],
+    "boostercolor": [
+      1.0,
+      0.25,
+      0.20000000298023224,
+      1.0
+    ],
+    "bracketlength": 40.0,
+    "bracketradius": 200.0,
+    "bracketthickness": 2.5,
+    "center": [
+      640.0,
+      360.0
+    ],
+    "crosssize": 28.0,
+    "crossthickness": 2.0,
+    "followspeed": 12.0,
+    "gap": 4.0,
+    "gaugeradius": 140.0,
+    "gaugethickness": 5.0,
+    "innerradius": 110.0,
+    "innerthickness": 1.5,
+    "lockoncolor": [
+      1.0,
+      0.20000000298023224,
+      0.20000000298023224,
+      1.0
+    ],
+    "lockonspeed": 8.0,
+    "meleecolor": [
+      1.0,
+      0.800000011920929,
+      0.10000000149011612,
+      1.0
+    ],
+    "movespeed": 14.0,
+    "outlinecolor": [
+      0.0,
+      0.0,
+      0.0,
+      0.699999988079071
+    ],
+    "outlinewidth": 1.0,
+    "rangedcolor": [
+      0.20000000298023224,
+      0.8500000238418579,
+      0.30000001192092896,
+      1.0
+    ],
+    "screenmargin": 220.0,
+    "segment": 2.0,
+    "shieldcolor": [
+      0.20000000298023224,
+      0.6000000238418579,
+      1.0,
+      1.0
+    ],
+    "trackcolor": [
+      0.6000000238418579,
+      0.6000000238418579,
+      0.6000000238418579,
+      0.3499999940395355
+    ]
+  }
+}

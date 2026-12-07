@@ -1,8 +1,10 @@
 #include "BossAttackOmniBomb.h"
 #include "Boss.h"
 #include "Easing.h"
+#include "Fx/BossFxRenderer.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -136,6 +138,91 @@ void BossAttackOmniBomb::DrawLines(const Boss& boss) const {
 }
 
 // -----------------------------------------------------------------------------
+//  エフェクト
+// -----------------------------------------------------------------------------
+namespace {
+// 0〜1 の決まった乱数（粒ごとに同じ値を返す）
+float Hash01(uint32_t n) {
+	n = (n << 13u) ^ n;
+	n = n * (n * n * 15731u + 789221u) + 1376312589u;
+	return static_cast<float>(n & 0x7fffffffu) / static_cast<float>(0x7fffffff);
+}
+float Smooth(float t) {
+	t = std::clamp(t, 0.0f, 1.0f);
+	return t * t * (3.0f - 2.0f * t);
+}
+} // namespace
+
+void BossAttackOmniBomb::DrawFx(const Boss& boss, BossFxRenderer& fx) const {
+	using Blend = BossFxRenderer::Blend;
+	const Math::Vector3 c = boss.GetCenter();
+	const float time = GetStepTimer();
+	// 光が集まる所：胸の前
+	const Math::Vector3 forward = boss.GetForward();
+	const Math::Vector3 chest = boss.GetModelNodePosition("Armor_Chest", {0.0f, 4.3f, 1.3f}) + forward * 0.6f + Math::Vector3{0.0f, -0.3f, 0.0f};
+
+	switch (GetStep()) {
+	case Step::Telegraph: {
+		const float t = CurrentStepProgress();
+		// 危険範囲（＝判定の範囲）が中心から満ちていく
+		fx.WarningArea(c, params_.radius, 0.0f, 2.0f * kPi, Smooth(t), time, 72);
+		// 胸へ吸い込まれる光の粒
+		const float appear = std::clamp(t * 3.0f, 0.0f, 1.0f);
+		for (uint32_t i = 0; i < 26; ++i) {
+			const float phase = std::fmod(Hash01(i * 3u + 1u) + time * (0.8f + Hash01(i * 3u + 2u)), 1.0f);
+			const float ang = Hash01(i * 7u + 3u) * 2.0f * kPi;
+			const float el = -0.3f + 1.3f * Hash01(i * 11u + 5u);
+			const float dist = 6.0f * (1.0f - phase) + 0.4f;
+			const Math::Vector3 dir = {std::cos(ang) * std::cos(el), std::sin(el), std::sin(ang) * std::cos(el)};
+			fx.Orb(chest + dir * dist, 0.14f, BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.8f * phase * appear), BossFxRenderer::kHot, 8);
+		}
+		// 胸に溜まる光
+		fx.Orb(chest, 0.6f + 1.1f * t, BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.5f + 0.8f * t), BossFxRenderer::kHot);
+		break;
+	}
+	case Step::Attack: {
+		const float k = CurrentStepProgress();
+		const float r = params_.radius * (1.0f - (1.0f - k) * (1.0f - k));
+		// 地面の焼け（爆心から広がる）
+		fx.GroundSector(Blend::Add, c, 0.0f, (std::max)(r, 0.1f), 0.0f, 2.0f * kPi, BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.25f),
+		                BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.1f), 72);
+		// 衝撃波：立ち上がった光の壁（下ほど白く熱い）
+		const float h = params_.waveHeight * (1.0f - 0.5f * k);
+		const Math::Vector3 base = {c.x, c.y, c.z};
+		fx.Wall(base, r, h, BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.6f), BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.0f), 96);
+		fx.Wall(base, r, h * 0.35f, BossFxRenderer::WithAlpha(BossFxRenderer::kHot, 0.9f), BossFxRenderer::WithAlpha(BossFxRenderer::kHot, 0.0f), 96);
+		// 内側の 2 枚目の輪
+		const float r2 = r * 0.7f;
+		fx.GroundSector(Blend::Add, c, (std::max)(0.0f, r2 - 0.5f), r2, 0.0f, 2.0f * kPi, BossFxRenderer::WithAlpha(BossFxRenderer::kHot, 0.0f),
+		                BossFxRenderer::WithAlpha(BossFxRenderer::kHot, 0.5f), 72);
+		// 胸の閃光（最初の 0.25 秒）
+		const float flash = std::clamp(1.0f - time / 0.25f, 0.0f, 1.0f);
+		if (flash > 0.0f) {
+			fx.Orb(chest, 0.5f + 3.0f * flash, BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 1.5f * flash), BossFxRenderer::kWhite);
+		}
+		break;
+	}
+	case Step::Recovery: {
+		// 地面の光が消えていく
+		const float fade = params_.afterglowTime > 0.0f ? 1.0f - std::clamp(time / params_.afterglowTime, 0.0f, 1.0f) : 0.0f;
+		if (fade > 0.0f) {
+			fx.GroundSector(Blend::Add, c, 0.0f, params_.radius, 0.0f, 2.0f * kPi, BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.25f * fade),
+			                BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.1f * fade), 72);
+		}
+		// 壁は 0.3 秒で消える
+		const float wall = 1.0f - std::clamp(time / 0.3f, 0.0f, 1.0f);
+		if (wall > 0.0f) {
+			fx.Wall(c, params_.radius, params_.waveHeight * 0.5f, BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.6f * wall),
+			        BossFxRenderer::WithAlpha(BossFxRenderer::kOrange, 0.0f), 96);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+// -----------------------------------------------------------------------------
 //  ImGui（固有パラメータ）
 // -----------------------------------------------------------------------------
 void BossAttackOmniBomb::DrawImGuiParams() {
@@ -144,6 +231,8 @@ void BossAttackOmniBomb::DrawImGuiParams() {
 	ImGui::DragFloat("Rise height", &params_.riseHeight, 0.05f, 0.0f, 20.0f);
 	ImGui::DragFloat("Blast time", &params_.blastTime, 0.01f, 0.05f, 3.0f);
 	ImGui::DragFloat("Land time", &params_.landTime, 0.01f, 0.05f, 3.0f);
+	ImGui::DragFloat("Wave height (衝撃波の高さ)", &params_.waveHeight, 0.05f, 0.0f, 10.0f);
+	ImGui::DragFloat("Afterglow (地面の光が消えるまで)", &params_.afterglowTime, 0.05f, 0.0f, 5.0f);
 	ImGui::Text("Last hit : %s", lastHitResult_ ? "HIT" : "-");
 #endif
 }

@@ -5,11 +5,16 @@
 #include "Object3d.h"
 #include "Player/Player.h"
 #include "Player/PlayerBooster.h"
+#include "Player/PlayerMech.h"
 #include "../../Boss/Boss.h"
 #include "BossWarning.h"
 #include "BossWarningRenderer.h"
 #include "ui/Reticle.h"
 #include "Player/Equipment/EquipmentDataJson.h"
+#include "../Result/ResultScene.h"
+#include "FadeScreen.h"
+#include "BossIntro.h"
+#include "GameTitle.h"
 #include <memory>
 
 // =============================================================================
@@ -20,6 +25,17 @@
 //   - Nagai    : Boss（4 種の攻撃。当たったらシールド配分で軽減してダメージ）
 //   - Miyamoto : 地形（terrain）とステージの円形の移動範囲
 //   - Satou    : 攻撃予兆（Warning / WarningRenderer）。現状はボス攻撃と未接続のため ImGui から発動
+//
+//  流れ（タイトル画面 絵コンテ v0.2）: タイトル（GameTitle）→ 登場演出（BossIntro）→ 戦闘 → ResultScene → このシーンのタイトル
+//   - タイトル  : 停止中のボスの周りをカメラが回る。自機は動かせないが、1〜4 の長押しで配分を試せる。
+//                 Enter / Space / A / START で決定 → カメラが真上へ上がって、そのまま登場演出の C2 へ
+//   - 登場演出  : 演出中は自機の操作とボスの攻撃を止め、終わってから少し待ってボスが攻撃を始める
+//   - 配分リング: 決定でフェードアウトし、演出中は出さない。操作を始めたらフェードインする
+//  ImGui の「Game」ウィンドウでタイトル・演出の ON/OFF・やり直しができる。
+//
+//  ゲームループ: 自機の HP が 0 → 敗北 / ボス撃破 → 勝利 で ResultScene へ進み、そこからこのシーン（タイトル）へ戻る。
+//  確認用に ImGui の「Game」ウィンドウでループを OFF にでき、OFF の間は勝敗が付いてもステージに残る
+//  （設定は Resources/GameLoop.json に保存。ImGui の無い Release ビルドでは常に ON）。
 // =============================================================================
 class GameScene : public IScene {
 public:
@@ -39,6 +55,31 @@ private:
 	void OnBossHit(float damage);
 	// 予兆のテスト（Satou）。ボス中心から自機へ向けた形状で発動し、判定が出た瞬間に当たっていればダメージ
 	void UpdateWarning(float dt);
+	// タイトル画面を始める（ボスの攻撃を止め、配分リングをタイトルの位置へ）
+	void EnterTitle();
+	// タイトルで決定してから、カメラを引き継いで登場演出を始める
+	void StartIntroFromTitle();
+	// ボスの登場演出を最初から再生する（ボスの攻撃は演出が終わるまで止める）
+	void StartIntro();
+	// 配分リングを戦闘中の位置・大きさに戻す（濃さは 0 から、操作開始でフェードイン）
+	void ResetReticleForBattle();
+	// 配分リングの位置・濃さ・強調を入れて更新する（カメラ更新後）
+	void UpdateReticle(float dt, bool controlLocked);
+	// 演出が終わってから、少し待ってボスの攻撃を始める
+	void UpdateBossStart(float dt);
+	// 平行光源（太陽）と地面の反射の設定を反映する。平行光源は全 Object3d で共有なので、退場時に元へ戻す
+	void ApplyLight();
+
+	// ---- ゲームループ ----
+	// 勝敗を確認し、付いていれば終了処理を始める（ループ OFF のときは何もしない）
+	void CheckGameEnd();
+	// 勝敗を確定して、少し待ってからフェードアウト → ResultScene へ進む
+	void FinishGame(ResultScene::Outcome outcome);
+	// 終了待ち → フェードアウト → シーン切り替え
+	void UpdateGameEnd(float dt);
+	// ループの ON/OFF を Resources/GameLoop.json から読む / 保存する
+	static void LoadLoopSetting();
+	static void SaveLoopSetting();
 
 private:
 	// ---- カメラ（Tsuboki） ----
@@ -50,9 +91,31 @@ private:
 	// ---- プレイヤー（Onodera） + ブースター（Tsuboki） ----
 	std::unique_ptr<Player> player_;
 	std::unique_ptr<PlayerBooster> booster_;
+	PlayerMech playerMech_; // プレイヤー機の見た目（読めたら block の代わりに描く）
 
 	// ---- ボス（Nagai） ----
 	std::unique_ptr<Boss> boss_;
+
+	// ---- 流れ ----
+	enum class Flow { Title, Intro, Battle };
+	Flow flow_ = Flow::Battle;
+
+	// ---- タイトル（このシーンの中のタイトル画面）----
+	GameTitle title_;
+	static inline bool sTitleEnabled_ = true; // false: シーン開始時にタイトルを出さない（確認用）
+
+	// ---- ボスの登場演出 ----
+	BossIntro intro_;
+	static inline bool sIntroEnabled_ = true; // false: シーン開始時に演出を再生しない（確認用）
+	bool waitingBossStart_ = false;           // 演出が終わってボスが攻撃を始めるのを待っている
+	float bossStartTimer_ = 0.0f;             // 操作開始からの経過（秒）
+	float bossStartDelaySec_ = 1.5f;          // 操作開始からボスが攻撃を始めるまで（いきなり当たらないように）
+
+	// ---- ライト（平行光源＝太陽） ----
+	// 真下向き（エンジンの初期値）だと、真上から見たとき地面の照り返しがボスに重なるので斜めから当てる
+	TuboEngine::Math::Vector3 sunDirection_ = {-0.6f, -1.0f, 0.6f}; // 光の進む向き（ApplyLight で正規化）
+	float sunIntensity_ = 1.1f;
+	bool terrainSpecular_ = false; // 地面の照り返し（Phong の鏡面反射）を出すか
 
 	// ---- 攻撃予兆（Satou） ----
 	BossHit::Warning warning_;
@@ -67,6 +130,9 @@ private:
 	// ---- レティクル（Tsuboki）。出力配分ゲージ付き、ロックオン中はボスへ寄る ----
 	Reticle reticle_;
 	float lockOnAimHeight_ = 0.0f; // ロックオン時に狙う高さ（ボスの中心からの距離）
+	TuboEngine::Math::Vector2 reticleHome_ = {640.0f, 360.0f}; // 戦闘中の中心（Reticle.json の Center）
+	float hudAlpha_ = 1.0f;        // 戦闘中の配分リングの濃さ（演出中は 0、操作開始でフェードイン）
+	float hudFadeInSec_ = 0.5f;    // 配分リングのフェードイン（秒）
 
 	// ---- ステージ・調整値 ----
 	float stageRadius_ = 20.0f;   // ボスの攻撃範囲 / プレイヤーの移動範囲（半径）
@@ -76,4 +142,22 @@ private:
 	// ---- 装備（Onodera のシールド）。EquipmentManager はシングルトンなので Finalize で片付ける ----
 	EquipmentData equipmentData_{};
 	std::unique_ptr<EquipmentDataJson> equipmentDataJson_;
+
+	// ---- ゲームループ ----
+	static inline bool sLoopEnabled_ = true;      // false: 勝敗が付いてもリザルトへ進まない（確認用）
+	static inline bool sLoopSettingLoaded_ = false;
+	std::unique_ptr<FadeScreen> fadeScreen_;      // 入場フェードイン＋退場フェードアウト
+	bool isFinishing_ = false;                    // 勝敗が付いて終了処理中
+	ResultScene::Outcome outcome_ = ResultScene::Outcome::Lose;
+	float finishTimer_ = 0.0f;                    // 勝敗が付いてからの経過（秒）
+	float finishDelaySec_ = 1.5f;                 // 勝敗が付いてからフェードアウトを始めるまで（やられた様子を見せる）
+	bool fadeStarted_ = false;
+
+	std::vector<std::unique_ptr<TuboEngine::Object3d>> pillars_;
+
+	// 柱の設置設定
+	int virticalPillarCount_ = 3; // 垂直方向の柱の数
+	int horizontalPillarCount_ = 3; // 水平方向の柱の数
+	float pillarSpacing_ = 20.0f; // 柱の間隔
+	TuboEngine::Math::Vector3 centerPosition_ = { 0.0f, 0.0f, 0.0f }; // 中心位置
 };

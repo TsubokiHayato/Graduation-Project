@@ -1,10 +1,12 @@
 #pragma once
 #include "Camera.h"
+#include "ReticleDataJson.h"
 #include "Sprite.h"
 #include "Vector2.h"
 #include "Vector3.h"
 #include "Vector4.h"
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -35,6 +37,20 @@ public:
 
 	/// <summary>ロックオンしていないときの位置（画面座標）。通常は画面中央</summary>
 	void SetCenter(const TuboEngine::Math::Vector2& center) { center_ = center; }
+	const TuboEngine::Math::Vector2& GetCenter() const { return center_; }
+	/// <summary>描く位置を、なめらかに動かさずに今の中心（SetCenter）へ合わせる</summary>
+	void SnapToCenter() { drawCenter_ = center_; }
+
+	// ---- 見せ方（タイトル画面など。JSON には保存しない）----
+	/// <summary>全体の濃さ（0〜1）。フェードイン・アウトに使う</summary>
+	void SetAlpha(float alpha) { alpha_ = alpha; }
+	float GetAlpha() const { return alpha_; }
+	/// <summary>中心を基準にした大きさの倍率（1 = 調整した大きさ）</summary>
+	void SetDisplayScale(float scale) { displayScale_ = scale; }
+	/// <summary>中心の「＋」を出すか</summary>
+	void SetCrossVisible(bool visible) { crossVisible_ = visible; }
+	/// <summary>太く見せる部位（bit = Part の番号）。配分を変えている部位を目立たせる</summary>
+	void SetHighlightMask(uint32_t mask) { highlightMask_ = mask; }
 
 	/// <summary>
 	/// ロックオン中は毎フレーム呼ぶ。敵のワールド座標を画面座標に直し、レティクルをそこへ寄せる。
@@ -48,6 +64,11 @@ public:
 private:
 	/// <summary>ワールド座標 → 画面座標。カメラの後ろなら false</summary>
 	static bool WorldToScreen(const TuboEngine::Math::Vector3& world, const TuboEngine::Camera& camera, TuboEngine::Math::Vector2& out);
+	/// <summary>今の調整パラメータを ReticleData にまとめる（JSON 保存用）</summary>
+	ReticleData MakeData() const;
+	/// <summary>ReticleData の値を調整パラメータへ反映する（JSON 読み込み用）</summary>
+	void ApplyData(const ReticleData& data);
+
 	/// <summary>ロックオンの角かっこ（4隅の L 字）を置く</summary>
 	void PlaceLockOnBrackets();
 
@@ -91,20 +112,27 @@ private:
 
 	// 見た目のパラメータ（ImGui で調整できる）
 	TuboEngine::Math::Vector2 center_ = {640.0f, 360.0f};
-	float innerRadius_ = 48.0f;    // 内側の円の半径
-	float innerThickness_ = 3.0f;  // 内側の円の太さ
-	float crossSize_ = 16.0f;      // 中心の「＋」の長さ
-	float crossThickness_ = 3.0f;
-	float gaugeRadius_ = 64.0f;    // 出力ゲージの円弧の半径
-	float gaugeThickness_ = 6.0f;
-	float gapDegrees_ = 6.0f;      // 部位と部位のすき間（度）
-	float arrowSize_ = 12.0f;      // 矢じりの辺の長さ
-	float segmentDegrees_ = 3.0f;  // 円弧を作るバー1本あたりの角度（小さいほどなめらか）
+	float innerRadius_ = 110.0f;    // 内側の円の半径
+	float innerThickness_ = 1.5f;  // 内側の円の太さ
+	float crossSize_ = 28.0f;      // 中心の「＋」の長さ
+	float crossThickness_ = 2.0f;
+	float gaugeRadius_ = 140.0f;    // 出力ゲージの円弧の半径
+	float gaugeThickness_ = 5.0f;
+	float gapDegrees_ = 4.0f;      // 部位と部位のすき間（度）
+	float arrowSize_ = 14.0f;      // 矢じりの辺の長さ
+	float segmentDegrees_ = 2.0f;  // 円弧を作るバー1本あたりの角度（小さいほどなめらか）
 	float followSpeed_ = 12.0f;    // 表示が目標に追従する速さ
 	TuboEngine::Math::Vector4 baseColor_ = {1.0f, 1.0f, 1.0f, 0.95f};    // 円と「＋」の色
 	TuboEngine::Math::Vector4 trackColor_ = {0.6f, 0.6f, 0.6f, 0.35f};   // 100% 分の土台の輪
 	TuboEngine::Math::Vector4 outlineColor_ = {0.0f, 0.0f, 0.0f, 0.7f};  // 縁取りの色（アルファは本体のアルファと掛け合わせる）
-	float outlineWidth_ = 1.5f;    // 縁取りの太さ（片側, px）。0 で縁取りなし
+	float outlineWidth_ = 1.0f;    // 縁取りの太さ（片側, px）。0 で縁取りなし
+
+	// 見せ方（SetAlpha など）
+	float alpha_ = 1.0f;
+	float displayScale_ = 1.0f;
+	bool crossVisible_ = true;
+	uint32_t highlightMask_ = 0;
+	float highlightThickness_ = 1.8f; // 太く見せる部位の太さの倍率
 
 	// ロックオン
 	bool isLockedOn_ = false;
@@ -114,9 +142,12 @@ private:
 	float lockOnBlend_ = 0.0f;     // 0 = 解除, 1 = ロック完了（角かっこの演出に使う）
 	float moveSpeed_ = 14.0f;      // レティクルが敵へ／中央へ動く速さ
 	float lockOnSpeed_ = 8.0f;     // 角かっこが閉じる速さ
-	float bracketRadius_ = 84.0f;  // ロック完了時の角かっこの中心からの距離
-	float bracketLength_ = 16.0f;  // 角かっこ1辺の長さ
-	float bracketThickness_ = 3.0f;
-	float screenMargin_ = 90.0f;   // 画面外の敵を指すとき、画面の端から離す距離
+	float bracketRadius_ = 200.0f;  // ロック完了時の角かっこの中心からの距離
+	float bracketLength_ = 40.0f;  // 角かっこ1辺の長さ
+	float bracketThickness_ = 2.5f;
+	float screenMargin_ = 220.0f;   // 画面外の敵を指すとき、画面の端から離す距離
 	TuboEngine::Math::Vector4 lockOnColor_ = {1.0f, 0.2f, 0.2f, 1.0f};
+
+	// 調整パラメータの保存・読み込み（Resources/Reticle.json）
+	ReticleDataJson json_;
 };

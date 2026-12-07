@@ -3,6 +3,10 @@
 
 // =============================================================================
 //  BossAttackLockOnBeam（ロックオンビーム）
+//  エフェクト（DrawFx）：
+//    追尾 ：頭の発射口から赤いレーザーサイトが自機を追う。照準の先の地面に回る照準
+//    ロック：照射範囲の帯が点滅しながら奥へ満ちる。発射口に光が集まる（ここで横へ逃げる）
+//    照射 ：白い芯＋オレンジの光の柱。地面が焼ける・火花
 //  仕様書「4-5. ロックオンビームの流れ」
 //  予兆（前半）追尾     ：照準が自機の角度を追いかける
 //  予兆（後半）ロック確定：照準が止まり、ビームの範囲を赤く警告表示する（回避猶予）
@@ -22,6 +26,9 @@ public:
 		float fireTime = 1.0f;     // 照射時間（判定が続く長さ）
 		// --- 演出 ---
 		float trackingSpeed = 3.0f; // 照準が自機の角度を追う速さ（ラジアン/秒）
+		// --- エフェクト ---
+		float beamHeight = 1.0f;    // ビームの先（ステージの端）の高さ。根元は頭の発射口
+		float fadeTime = 0.4f;      // 照射が終わってからビームが消えるまで（秒。硬直の頭）
 	};
 
 public:
@@ -29,6 +36,7 @@ public:
 
 	const char* GetName() const override { return "ロックオンビーム (LockOnBeam)"; }
 	void DrawLines(const Boss& boss) const override;
+	void DrawFx(const Boss& boss, BossFxRenderer& fx) const override;
 
 	Params& GetParams() { return params_; }
 	bool GetLastHitResult() const { return lastHitResult_; }

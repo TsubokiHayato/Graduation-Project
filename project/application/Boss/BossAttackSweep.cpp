@@ -1,9 +1,11 @@
 #include "BossAttackSweep.h"
 #include "Boss.h"
 #include "Easing.h"
+#include "Fx/BossFxRenderer.h"
 #include "LineManager.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -197,6 +199,99 @@ void BossAttackSweep::DrawLines(const Boss& boss) const {
 }
 
 // -----------------------------------------------------------------------------
+//  エフェクト
+// -----------------------------------------------------------------------------
+namespace {
+float Hash01(uint32_t n) {
+	n = (n << 13u) ^ n;
+	n = n * (n * n * 15731u + 789221u) + 1376312589u;
+	return static_cast<float>(n & 0x7fffffffu) / static_cast<float>(0x7fffffff);
+}
+float Smooth(float t) {
+	t = std::clamp(t, 0.0f, 1.0f);
+	return t * t * (3.0f - 2.0f * t);
+}
+} // namespace
+
+void BossAttackSweep::DrawFx(const Boss& boss, BossFxRenderer& fx) const {
+	using Blend = BossFxRenderer::Blend;
+	using FX = BossFxRenderer;
+	const Math::Vector3& c = boss.GetCenter();
+	const float facing = boss.GetFacingAngle();
+	const float half = params_.angleDeg * 0.5f * kDegToRad;
+	const float a0 = facing - half; // 振り始め（機体の右手側）
+	const float a1 = facing + half; // 振り終わり
+	const float radius = params_.radius;
+	const float time = GetStepTimer();
+	const int segments = (std::max)(static_cast<int>(params_.angleDeg / 3.0f), 8);
+
+	if (GetStep() == Step::Telegraph) {
+		const float t = CurrentStepProgress();
+		// 扇形の危険範囲（＝判定の範囲）が満ちていく。ボスの旋回に合わせて動く
+		fx.WarningArea(c, radius, a0, a1, Smooth(t), time, segments);
+		// 腕に光が溜まる
+		struct Arm {
+			const char* node;
+			float x; // モデルが無いときの左右の位置
+		};
+		for (const Arm& arm : {Arm{"ForearmL", -2.8f}, Arm{"ForearmR", 2.8f}}) {
+			fx.Orb(boss.GetModelNodePosition(arm.node, {arm.x, 3.3f, 0.0f}), 0.4f + 0.6f * t, FX::WithAlpha(FX::kOrange, 0.5f + t), FX::kHot);
+		}
+		return;
+	}
+
+	// 振り抜き中は今の腕の角度まで、硬直に入ったら全体を消していく
+	float swing = 1.0f;
+	float fade = 1.0f;
+	if (GetStep() == Step::Attack) {
+		swing = Smooth(CurrentStepProgress());
+	} else if (GetStep() == Step::Recovery) {
+		fade = params_.trailFadeTime > 0.0f ? 1.0f - std::clamp(time / params_.trailFadeTime, 0.0f, 1.0f) : 0.0f;
+	} else {
+		return;
+	}
+	if (fade <= 0.0f || swing <= 0.0f) {
+		return;
+	}
+	const float cur = a0 + (a1 - a0) * swing;
+	const float h = c.y + params_.trailHeight;
+	const float inner = (std::min)(params_.trailInner, radius * 0.9f);
+	const float edge = (std::min)(1.2f, radius - inner);
+	const int n = (std::max)(static_cast<int>(segments * swing), 1);
+	for (int i = 0; i < n; ++i) {
+		const float b0 = a0 + (cur - a0) * static_cast<float>(i) / n;
+		const float b1 = a0 + (cur - a0) * static_cast<float>(i + 1) / n;
+		// 振り始め側ほど古いので薄い
+		const float al = (0.15f + 0.85f * static_cast<float>(i + 1) / n) * fade;
+		const Math::Vector3 ch = {c.x, h, c.z};
+		// 帯（内側は薄く、外側の刃先は白熱）
+		fx.Sector(Blend::Add, ch, inner, radius, b0, b1, FX::WithAlpha(FX::kOrange, 0.0f), FX::WithAlpha(FX::kOrange, 0.55f * al), 1);
+		fx.Sector(Blend::Add, ch, radius - edge, radius, b0, b1, FX::WithAlpha(FX::kHot, 0.0f), FX::WithAlpha(FX::kHot, 0.9f * al), 1);
+		// 刃先の縦の光（上下に薄れる）
+		const Math::Vector3 e0 = {c.x + std::cos(b0) * radius, h, c.z + std::sin(b0) * radius};
+		const Math::Vector3 e1 = {c.x + std::cos(b1) * radius, h, c.z + std::sin(b1) * radius};
+		const Math::Vector3 up = {0.0f, 0.6f, 0.0f};
+		const Math::Vector4 on = FX::WithAlpha(FX::kHot, 0.6f * al);
+		const Math::Vector4 off = FX::WithAlpha(FX::kHot, 0.0f);
+		fx.Quad(Blend::Add, e0 - up, off, e1 - up, off, e1, on, e0, on);
+		fx.Quad(Blend::Add, e0, on, e1, on, e1 + up, off, e0 + up, off);
+	}
+	// 地面の扇が光る（振った所まで）
+	fx.GroundSector(Blend::Add, c, 0.0f, radius, a0, cur, FX::WithAlpha(FX::kOrange, 0.1f * fade), FX::WithAlpha(FX::kOrange, 0.3f * fade), segments);
+	// 砂ぼこり（振った所に舞う）
+	const float rise = GetStep() == Step::Recovery ? time + params_.swingTime : time;
+	for (uint32_t i = 0; i < 14; ++i) {
+		const float b = a0 + (a1 - a0) * Hash01(i * 5u + 11u);
+		if (b > cur) {
+			continue;
+		}
+		const float r = radius * (0.75f + 0.2f * Hash01(i * 5u + 12u));
+		const Math::Vector3 q = {c.x + std::cos(b) * r, c.y + 0.3f + Hash01(i * 5u + 13u) * rise * 2.0f, c.z + std::sin(b) * r};
+		fx.Orb(q, 0.35f, FX::WithAlpha({0.8f, 0.65f, 0.45f, 1.0f}, 0.35f * fade), {0.9f, 0.8f, 0.6f, 1.0f}, 8);
+	}
+}
+
+// -----------------------------------------------------------------------------
 //  ImGui（固有パラメータ）
 // -----------------------------------------------------------------------------
 void BossAttackSweep::DrawImGuiParams() {
@@ -205,6 +300,9 @@ void BossAttackSweep::DrawImGuiParams() {
 	ImGui::DragFloat("Fan angle (deg)", &params_.angleDeg, 1.0f, 5.0f, 360.0f);
 	ImGui::DragFloat("Swing time", &params_.swingTime, 0.01f, 0.05f, 3.0f);
 	ImGui::DragFloat("Wind-up (deg)", &params_.windUpDeg, 1.0f, 0.0f, 180.0f);
+	ImGui::DragFloat("Trail height (軌跡の高さ)", &params_.trailHeight, 0.05f, 0.0f, 10.0f);
+	ImGui::DragFloat("Trail inner (軌跡の内側)", &params_.trailInner, 0.05f, 0.0f, 20.0f);
+	ImGui::DragFloat("Trail fade (軌跡が消えるまで)", &params_.trailFadeTime, 0.05f, 0.0f, 3.0f);
 	ImGui::Text("Last hit : %s", lastHitResult_ ? "HIT" : "-");
 #endif
 }
