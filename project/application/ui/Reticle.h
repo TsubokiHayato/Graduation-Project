@@ -6,6 +6,7 @@
 #include "Vector3.h"
 #include "Vector4.h"
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -36,6 +37,20 @@ public:
 
 	/// <summary>ロックオンしていないときの位置（画面座標）。通常は画面中央</summary>
 	void SetCenter(const TuboEngine::Math::Vector2& center) { center_ = center; }
+	const TuboEngine::Math::Vector2& GetCenter() const { return center_; }
+	/// <summary>描く位置を、なめらかに動かさずに今の中心（SetCenter）へ合わせる</summary>
+	void SnapToCenter() { drawCenter_ = center_; }
+
+	// ---- 見せ方（タイトル画面など。JSON には保存しない）----
+	/// <summary>全体の濃さ（0〜1）。フェードイン・アウトに使う</summary>
+	void SetAlpha(float alpha) { alpha_ = alpha; }
+	float GetAlpha() const { return alpha_; }
+	/// <summary>中心を基準にした大きさの倍率（1 = 調整した大きさ）</summary>
+	void SetDisplayScale(float scale) { displayScale_ = scale; }
+	/// <summary>中心の「＋」を出すか</summary>
+	void SetCrossVisible(bool visible) { crossVisible_ = visible; }
+	/// <summary>太く見せる部位（bit = Part の番号）。配分を変えている部位を目立たせる</summary>
+	void SetHighlightMask(uint32_t mask) { highlightMask_ = mask; }
 
 	/// <summary>
 	/// ロックオン中は毎フレーム呼ぶ。敵のワールド座標を画面座標に直し、レティクルをそこへ寄せる。
@@ -111,6 +126,13 @@ private:
 	TuboEngine::Math::Vector4 trackColor_ = {0.6f, 0.6f, 0.6f, 0.35f};   // 100% 分の土台の輪
 	TuboEngine::Math::Vector4 outlineColor_ = {0.0f, 0.0f, 0.0f, 0.7f};  // 縁取りの色（アルファは本体のアルファと掛け合わせる）
 	float outlineWidth_ = 1.0f;    // 縁取りの太さ（片側, px）。0 で縁取りなし
+
+	// 見せ方（SetAlpha など）
+	float alpha_ = 1.0f;
+	float displayScale_ = 1.0f;
+	bool crossVisible_ = true;
+	uint32_t highlightMask_ = 0;
+	float highlightThickness_ = 1.8f; // 太く見せる部位の太さの倍率
 
 	// ロックオン
 	bool isLockedOn_ = false;

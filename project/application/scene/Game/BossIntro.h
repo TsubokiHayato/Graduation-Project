@@ -52,6 +52,13 @@ public:
 	// 演出を最初から始める。frontPosition はボスの正面にしたい位置（自機の位置）
 	void Start(const TuboEngine::Math::Vector3& frontPosition);
 
+	// タイトル画面から続けて始める（タイトル画面の絵コンテ T4b）
+	//   C1 は真上で止まる代わりに、今のカメラ（eye / lookAt / fovDeg）から真上へ上がる
+	//   C2 で回る量は「今の角度 → 正面」に合わせて 1〜2 回転にする（見下ろしたまま画面が急に回らないように）
+	//   ボスの色・光は、タイトルの停止中の色（fromColor / fromGlow）から点いていく
+	void StartFromTitle(const TuboEngine::Math::Vector3& frontPosition, const TuboEngine::Math::Vector3& eye,
+	                    const TuboEngine::Math::Vector3& lookAt, float fovDeg, const TuboEngine::Math::Vector4& fromColor, float fromGlow);
+
 	// 毎フレーム呼ぶ（Boss::Update と UniversalCamera::Update の前）
 	void Update(float deltaTime);
 
@@ -97,6 +104,15 @@ private:
 	bool returned_ = false;     // C5 に入った（ReleaseManual 済み）
 	bool landed_ = false;       // C4 の着地（揺れ）を済ませた
 	bool modelReleased_ = true; // ボスのモデルを Idle に戻した
+
+	// タイトル画面から始めたとき（StartFromTitle）
+	bool fromTitle_ = false;
+	TuboEngine::Math::Vector3 fromEye_{};
+	TuboEngine::Math::Vector3 fromLookAt_{};
+	float fromFovDeg_ = 45.0f;
+	float startAngle_ = 0.0f; // C1・C2 の始まりの角度
+	TuboEngine::Math::Vector4 darkColor_ = {0.12f, 0.13f, 0.16f, 1.0f}; // 起動前の色
+	float glowOff_ = 0.05f;   // 起動前の光
 
 	TuboEngine::TextObject* missionText_ = nullptr;
 	TuboEngine::Math::Vector4 missionColor_ = {1.0f, 1.0f, 1.0f, 1.0f}; // JSON の色

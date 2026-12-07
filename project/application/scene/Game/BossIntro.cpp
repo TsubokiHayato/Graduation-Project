@@ -105,6 +105,10 @@ void BossIntro::Start(const Math::Vector3& frontPosition) {
 	// ボスの正面＝自機のいる方向
 	const Math::Vector3& center = boss_->GetCenter();
 	frontAngle_ = std::atan2(frontPosition.z - center.z, frontPosition.x - center.x);
+	startAngle_ = frontAngle_ - params_.turns * 2.0f * kPi;
+	fromTitle_ = false;
+	darkColor_ = kColorDark;
+	glowOff_ = kGlowOff;
 
 	// 戻った先がボスにロックオンした視点になるように、先にロックオンしておく（手動の間は効かない）
 	camera_->LockOn("boss", 0.0f);
@@ -114,12 +118,36 @@ void BossIntro::Start(const Math::Vector3& frontPosition) {
 	UpdateText();
 }
 
+void BossIntro::StartFromTitle(const Math::Vector3& frontPosition, const Math::Vector3& eye, const Math::Vector3& lookAt, float fovDeg,
+                               const Math::Vector4& fromColor, float fromGlow) {
+	Start(frontPosition);
+	fromTitle_ = true;
+	fromEye_ = eye;
+	fromLookAt_ = lookAt;
+	fromFovDeg_ = fovDeg;
+	darkColor_ = fromColor;
+	glowOff_ = fromGlow;
+
+	// 今のカメラの角度から正面まで、同じ向き（角度が増える向き）に 1〜2 回転して降りる
+	const Math::Vector3& center = boss_->GetCenter();
+	const float nowAngle = std::atan2(eye.z - center.z, eye.x - center.x);
+	float rest = std::fmod(frontAngle_ - nowAngle, 2.0f * kPi);
+	if (rest < 0.0f) {
+		rest += 2.0f * kPi;
+	}
+	startAngle_ = frontAngle_ - (2.0f * kPi + rest);
+
+	UpdateCamera();
+	UpdateBoss();
+}
+
 // =============================================================================
 //  更新
 // =============================================================================
 void BossIntro::Update(float deltaTime) {
 	if (TextManager::GetInstance()->GetLayoutRevision() != textRevision_) {
 		RefreshTextRef();
+		UpdateText(); // 読み込み直したテキストは JSON の色で出るので、再生前なら隠し直す
 	}
 	if (!playing_) {
 		return;
@@ -198,7 +226,7 @@ void BossIntro::EnterReturn() {
 // ---- カメラ（C1〜C4）----
 void BossIntro::UpdateCamera() {
 	const float endAngle = frontAngle_;
-	const float startAngle = endAngle - params_.turns * 2.0f * kPi;
+	const float startAngle = startAngle_;
 
 	float angle = endAngle;
 	float radius = params_.endRadius;
@@ -221,6 +249,13 @@ void BossIntro::UpdateCamera() {
 	view.eye = {center.x + std::cos(angle) * radius, center.y + height, center.z + std::sin(angle) * radius};
 	view.lookAt = {center.x, center.y + params_.lookHeight, center.z};
 	view.fovDeg = params_.fovDeg;
+	if (fromTitle_ && time_ < kC1End) {
+		// タイトルから：今のカメラから真上へ上がる（C1 の代わり）
+		const float s = InOutCubic(Progress(time_, 0.0f, kC1End));
+		view.eye = {Lerp(fromEye_.x, view.eye.x, s), Lerp(fromEye_.y, view.eye.y, s), Lerp(fromEye_.z, view.eye.z, s)};
+		view.lookAt = {Lerp(fromLookAt_.x, view.lookAt.x, s), Lerp(fromLookAt_.y, view.lookAt.y, s), Lerp(fromLookAt_.z, view.lookAt.z, s)};
+		view.fovDeg = Lerp(fromFovDeg_, view.fovDeg, s);
+	}
 	camera_->SetManualView(view);
 }
 
@@ -252,8 +287,8 @@ void BossIntro::UpdateBossModel() {
 		// 色が点いていき、目・コア・排気がちらつきながら灯る
 		const float s = Progress(time_, kC1End, kC2End);
 		const float flicker = (s > 0.2f && s < 0.7f) ? 0.75f + 0.25f * std::sin(time_ * 47.0f) : 1.0f;
-		color = LerpColor(kColorDark, kColorNormal, Clamp01(s * s * (3.0f - 2.0f * s) * flicker));
-		glow = Lerp(kGlowOff, 1.0f, Clamp01((s - 0.2f) / 0.6f) * flicker);
+		color = LerpColor(darkColor_, kColorNormal, Clamp01(s * s * (3.0f - 2.0f * s) * flicker));
+		glow = Lerp(glowOff_, 1.0f, Clamp01((s - 0.2f) / 0.6f) * flicker);
 	} else if (time_ < kC3End) {
 		// C3：起動しきって、こちらを見ている
 		boss_->SetModelOverride("Idle", kWakeBlend, true, 1.0f);
@@ -290,12 +325,12 @@ void BossIntro::UpdateBossBlock() {
 	if (time_ < kC1End) {
 		// C1：起動前。わずかに上下するだけ
 		height = 0.05f * std::sin(time_ * 2.0f);
-		color = kColorDark;
+		color = darkColor_;
 	} else if (time_ < kC2End) {
 		// C2：色が点いていく。途中はちらつかせる（起動している感じ）
 		const float s = Progress(time_, kC1End, kC2End);
 		const float flicker = (s > 0.2f && s < 0.7f) ? 0.75f + 0.25f * std::sin(time_ * 47.0f) : 1.0f;
-		color = LerpColor(kColorDark, kColorNormal, Clamp01(s * s * (3.0f - 2.0f * s) * flicker));
+		color = LerpColor(darkColor_, kColorNormal, Clamp01(s * s * (3.0f - 2.0f * s) * flicker));
 		height = 0.05f * std::sin(time_ * 2.0f) * (1.0f - s);
 	} else if (time_ < kC3End) {
 		// C3：完全に起動。動かない

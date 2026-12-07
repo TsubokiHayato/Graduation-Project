@@ -1,5 +1,8 @@
 #include "PlayerEnergyOutput.h"
 #include "SliderInput.h"
+#include "Input.h"
+#include "GameTime.h"
+#include <algorithm>
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
@@ -15,9 +18,63 @@ void PlayerEnergyOutput::Initialize(const PlayerEnergyData& energyData) {
 //  Update
 // =============================================================================
 void PlayerEnergyOutput::Update() {
+    heldMask_ = 0;
     if (IsSliderControlled()) {
         ApplySliderInput();
+    } else if (useKeyHold_) {
+        ApplyKeyHoldInput();
     }
+}
+
+// =============================================================================
+//  1〜4 の長押し → エネルギー配分（企画書 v2「1-3. 配分の仮入力（長押し方式）」）
+//  1:シールド 2:近距離攻撃 3:遠距離攻撃 4:ブースター
+//  1 だけを押し続けると約 0.6 秒でシールド 100%、離すと均等（各 25%）に戻る
+// =============================================================================
+void PlayerEnergyOutput::ApplyKeyHoldInput() {
+    TuboEngine::Input* input = TuboEngine::Input::GetInstance();
+    static constexpr BYTE kKeys[4] = {DIK_1, DIK_2, DIK_3, DIK_4};
+    for (int i = 0; i < 4; ++i) {
+        if (input->PushKey(kKeys[i])) {
+            heldMask_ |= 1u << i;
+        }
+    }
+    // 最初に押すまでは、JSON / ImGui で決めた配分のままにしておく
+    if (heldMask_ != 0) {
+        keyHoldActive_ = true;
+    }
+    if (!keyHoldActive_) {
+        return;
+    }
+
+    const float dt = TuboEngine::Time::DeltaTime();
+    for (int i = 0; i < 4; ++i) {
+        float& v = keyValues_[i];
+        if (heldMask_ & (1u << i)) {
+            v = (std::min)(v + keyHold_.riseRate * dt, 1.0f);
+        } else if (heldMask_ != 0) {
+            v = (std::max)(v - keyHold_.fallRate * dt, 0.0f);
+        } else if (v < keyHold_.neutral) {
+            v = (std::min)(v + keyHold_.returnRate * dt, keyHold_.neutral);
+        } else {
+            v = (std::max)(v - keyHold_.returnRate * dt, keyHold_.neutral);
+        }
+    }
+
+    // 配分 ＝ 各値 ÷ 合計（合計が 0 なら 4 等分）
+    float sum = 0.0f;
+    for (float v : keyValues_) {
+        sum += v;
+    }
+    float rate[4];
+    for (int i = 0; i < 4; ++i) {
+        rate[i] = sum > 0.0001f ? keyValues_[i] / sum : 0.25f;
+    }
+    const float maxEnergy = energyData_.maxenergy;
+    energyData_.shield = maxEnergy * rate[0];
+    energyData_.fight = maxEnergy * rate[1];
+    energyData_.beam = maxEnergy * rate[2];
+    energyData_.booster = maxEnergy * rate[3];
 }
 
 bool PlayerEnergyOutput::IsSliderControlled() const {
@@ -125,10 +182,28 @@ void PlayerEnergyOutput::DrawImGui() {
             }
         }
 
+        // =========================================
+        // 1〜4 の長押し（スライダーが無いときの仮入力。企画書 v2 1-3）
+        // =========================================
+        ImGui::Separator();
+        if (ImGui::Checkbox("1〜4 の長押しで配分する（1：シールド 2：近距離 3：遠距離 4：ブースター）", &useKeyHold_) && !useKeyHold_) {
+            keyHoldActive_ = false;
+        }
+        if (useKeyHold_) {
+            ImGui::Text(keyHoldActive_ ? "長押し：使用中（手動入力は毎フレーム上書きされる）" : "長押し：キーを押すと始まる");
+            ImGui::DragFloat("上がる速さ (/秒)", &keyHold_.riseRate, 0.01f, 0.0f, 10.0f);
+            ImGui::DragFloat("下がる速さ (/秒)", &keyHold_.fallRate, 0.01f, 0.0f, 10.0f);
+            ImGui::DragFloat("戻る値", &keyHold_.neutral, 0.01f, 0.0f, 1.0f);
+            ImGui::DragFloat("戻る速さ (/秒)", &keyHold_.returnRate, 0.01f, 0.0f, 10.0f);
+            if (keyHoldActive_ && ImGui::Button("長押しをやめて手動入力に戻す")) {
+                keyHoldActive_ = false;
+            }
+        }
+
         ImGui::Separator();
         ImGui::Text("エネルギー配分の変更");
         // スライダー操作中は手入力しても毎フレーム上書きされるので触れないようにする
-        ImGui::BeginDisabled(IsSliderControlled());
+        ImGui::BeginDisabled(IsSliderControlled() || (useKeyHold_ && keyHoldActive_));
 
         // 入力前の値を保存
         float oldShield = energyData_.shield;

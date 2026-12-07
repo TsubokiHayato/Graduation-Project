@@ -157,7 +157,8 @@ bool ResultScene::TakeDecideInput() const {
 }
 
 void ResultScene::ReturnToTitle() {
-	pendingScene_ = TITLE;
+	// タイトル画面は GameScene の中にある（GameScene はタイトルから始まる）。旧 TitleScene は TITLE のまま残してある
+	pendingScene_ = GAME;
 	fadeScreen_->FadeOut();
 }
 

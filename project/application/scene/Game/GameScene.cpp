@@ -24,6 +24,19 @@ constexpr float kGroundHeight = 0.0f;
 constexpr float kPlayerHalfHeight = 1.0f;
 // ゲームループの ON/OFF を保存するファイル
 const char* const kGameLoopJsonPath = "Resources/GameLoop.json";
+// このシーンの文字（登場演出の「MISSION START」＋タイトル画面の title_*）
+const char* const kTextLayoutPath = "Resources/Text/Game.json";
+
+// 1〜4 の長押しで押している部位（PlayerEnergyOutput の並び：シールド, 近距離, 遠距離, ブースター）を
+// Reticle::Part の並び（近接, 遠距離, シールド, ブースター）に直す
+uint32_t ToReticleMask(uint32_t energyMask) {
+	uint32_t mask = 0;
+	if (energyMask & 1u) { mask |= 1u << static_cast<int>(Reticle::Part::Shield); }
+	if (energyMask & 2u) { mask |= 1u << static_cast<int>(Reticle::Part::Melee); }
+	if (energyMask & 4u) { mask |= 1u << static_cast<int>(Reticle::Part::Ranged); }
+	if (energyMask & 8u) { mask |= 1u << static_cast<int>(Reticle::Part::Booster); }
+	return mask;
+}
 
 // ステージの縁をラインで描く（Nagai シーンより）
 void DrawStageCircle(float radius, const Math::Vector4& color) {
@@ -114,6 +127,8 @@ void GameScene::Initialize() {
 	TuboEngine::WinApp* winApp = TuboEngine::WinApp::GetInstance();
 	reticle_.SetCenter({winApp->GetClientWidth() * 0.5f, winApp->GetClientHeight() * 0.5f});
 	reticle_.Initialize();
+	reticleHome_ = reticle_.GetCenter();
+	hudAlpha_ = 1.0f;
 
 	// ---- カメラの追従対象 ----
 	// player は足元の位置を渡す（プリセットが足元基準のため）
@@ -126,13 +141,19 @@ void GameScene::Initialize() {
 	camera_->SetTarget("player", 0.0f);
 	camera_->SetViewMode(TuboEngine::UniversalCamera::ViewMode::Behind, 0.0f);
 
-	// ---- ボスの登場演出 ----
+	// ---- ボスの登場演出・タイトル ----
 	intro_.Initialize(camera_.get(), boss_.get());
+	// 「MISSION START」とタイトルの文字をまとめて読み込む（BossIntro.json を読み直したあとに上書きする）
+	TextManager::GetInstance()->LoadTextLayout(kTextLayoutPath);
+	title_.Initialize(camera_.get(), boss_.get());
 	waitingBossStart_ = false;
-	if (sIntroEnabled_) {
+	if (sTitleEnabled_) {
+		EnterTitle();
+	} else if (sIntroEnabled_) {
 		StartIntro();
 	} else {
 		boss_->SetAutoAttack(true);
+		flow_ = Flow::Battle;
 	}
 
 	camera_->Update(0.0f);
@@ -152,9 +173,57 @@ void GameScene::ApplyLight() {
 }
 
 // =============================================================================
+//  タイトル
+// =============================================================================
+void GameScene::EnterTitle() {
+	flow_ = Flow::Title;
+	boss_->StopAttack();
+	boss_->SetAutoAttack(false);
+	waitingBossStart_ = false;
+	camera_->ClearLockOn(0.0f);
+	title_.Enter(player_->GetPlayerObject()->GetPosition());
+	// タイトル中はシールドを見せる（配分を試すと厚さが変わる）。決定したら 0 にして隠す
+	EquipmentManager::GetInstance()->GetShield()->SetHold(false);
+	// 配分リングはタイトルの位置・大きさで、中心の「＋」は出さない
+	reticle_.ClearLockOn();
+	reticle_.SetCenter(title_.GetRingCenter());
+	reticle_.SnapToCenter();
+	reticle_.SetDisplayScale(title_.GetRingScale());
+	reticle_.SetCrossVisible(false);
+	reticle_.SetAlpha(0.0f);
+}
+
+void GameScene::StartIntroFromTitle() {
+	const TuboEngine::UniversalCamera::View& view = title_.GetView();
+	boss_->StopAttack();
+	boss_->SetAutoAttack(false);
+	intro_.StartFromTitle(player_->GetPlayerObject()->GetPosition(), view.eye, view.lookAt, view.fovDeg, title_.GetBossColor(),
+	                      title_.GetBossGlow());
+	title_.Finish();
+	EquipmentManager::GetInstance()->GetShield()->SetHold(true);
+	waitingBossStart_ = true;
+	bossStartTimer_ = 0.0f;
+	flow_ = Flow::Intro;
+	ResetReticleForBattle();
+}
+
+void GameScene::ResetReticleForBattle() {
+	reticle_.SetCenter(reticleHome_);
+	reticle_.SnapToCenter();
+	reticle_.SetDisplayScale(1.0f);
+	reticle_.SetCrossVisible(true);
+	reticle_.SetHighlightMask(0);
+	hudAlpha_ = 0.0f;
+	reticle_.SetAlpha(0.0f);
+}
+
+// =============================================================================
 //  ボスの登場演出
 // =============================================================================
 void GameScene::StartIntro() {
+	if (flow_ == Flow::Title) {
+		title_.Finish();
+	}
 	boss_->StopAttack();
 	boss_->SetAutoAttack(false);
 	intro_.Start(player_->GetPlayerObject()->GetPosition());
@@ -162,6 +231,8 @@ void GameScene::StartIntro() {
 	EquipmentManager::GetInstance()->GetShield()->SetHold(true);
 	waitingBossStart_ = true;
 	bossStartTimer_ = 0.0f;
+	flow_ = Flow::Intro;
+	ResetReticleForBattle();
 }
 
 void GameScene::UpdateBossStart(float dt) {
@@ -181,17 +252,33 @@ void GameScene::UpdateBossStart(float dt) {
 void GameScene::Update() {
 	const float dt = TuboEngine::Time::DeltaTime();
 
+	// ---- タイトル（カメラとボスの姿を動かすので、それぞれの Update より前）----
+	// タイトル中は移動・攻撃はできないが、配分（1〜4 の長押し / スライダー）は試せる
+	if (flow_ == Flow::Title) {
+		player_->GetEnergyOutput()->Update();
+	}
+	title_.Update(dt, flow_ == Flow::Title ? player_->GetEnergyOutput()->GetHeldMask() : 0u);
+	if (flow_ == Flow::Title && title_.IsFinished()) {
+		StartIntroFromTitle();
+	}
+
 	// ---- ボスの登場演出（カメラとボスの姿を動かすので、それぞれの Update より前） ----
 	intro_.Update(dt);
+	const bool inTitle = flow_ == Flow::Title;
 	const bool introLocked = intro_.IsControlLocked();
-	// 操作できるようになったら、シールドの回復を始める
-	if (!introLocked) {
+	const bool controlLocked = inTitle || introLocked;
+	if (inTitle) {
+		// 決定したらシールドを 0 にして隠す（登場演出の間はそのまま）
+		EquipmentManager::GetInstance()->GetShield()->SetHold(title_.IsDecided());
+	} else if (!introLocked) {
+		// 操作できるようになったら、シールドの回復を始める
 		EquipmentManager::GetInstance()->GetShield()->SetHold(false);
+		flow_ = Flow::Battle;
 	}
 	UpdateBossStart(dt);
 
-	// ---- Q でボスにロックオン切り替え（ゼルダの注目）。演出中は受け付けない ----
-	if (!introLocked && Input::GetInstance()->TriggerKey(DIK_Q)) {
+	// ---- Q でボスにロックオン切り替え（ゼルダの注目）。タイトル・演出中は受け付けない ----
+	if (!controlLocked && Input::GetInstance()->TriggerKey(DIK_Q)) {
 		if (camera_->IsLockedOn()) {
 			camera_->ClearLockOn();
 		} else {
@@ -208,8 +295,8 @@ void GameScene::Update() {
 		booster_->ClearFaceTarget();
 	}
 
-	// ---- プレイヤー（WASD 移動 / Space ダッシュ）。演出中は操作させない ----
-	if (!introLocked) {
+	// ---- プレイヤー（WASD 移動 / Space ダッシュ）。タイトル・演出中は操作させない ----
+	if (!controlLocked) {
 		player_->Update();
 	}
 	ClampPlayerToStage();
@@ -251,17 +338,7 @@ void GameScene::Update() {
 	UpdateWarning(dt);
 
 	// ---- レティクル（カメラ更新後の行列で画面座標に直す） ----
-	// ゲージはプレイヤーのエネルギー配分（スライダー / ImGui）をそのまま表示する
-	const PlayerEnergyData& energy = player_->GetEnergyOutput()->GetEnergyData();
-	reticle_.SetOutputs({energy.fight, energy.beam, energy.shield, energy.booster});
-	if (camera_->IsLockedOn()) {
-		Math::Vector3 aim = boss_->GetObject3d()->GetPosition();
-		aim.y += lockOnAimHeight_;
-		reticle_.SetLockOn(aim, *camera_->GetCamera());
-	} else {
-		reticle_.ClearLockOn();
-	}
-	reticle_.Update(dt);
+	UpdateReticle(dt, controlLocked);
 
 	terrain_->Update();
 	DrawStageCircle(stageRadius_, {0.6f, 0.6f, 0.6f, 1.0f});
@@ -271,6 +348,38 @@ void GameScene::Update() {
 	// ---- ゲームループ（勝敗 → リザルト） ----
 	CheckGameEnd();
 	UpdateGameEnd(dt);
+}
+
+void GameScene::UpdateReticle(float dt, bool controlLocked) {
+	// ゲージはプレイヤーのエネルギー配分（スライダー / 1〜4 の長押し / ImGui）をそのまま表示する
+	const PlayerEnergyData& energy = player_->GetEnergyOutput()->GetEnergyData();
+	reticle_.SetOutputs({energy.fight, energy.beam, energy.shield, energy.booster});
+	reticle_.SetHighlightMask(ToReticleMask(player_->GetEnergyOutput()->GetHeldMask()));
+
+	if (flow_ == Flow::Title) {
+		// タイトル：リングの位置・大きさ・濃さはタイトル側が決める（ImGui で変えたらすぐ反映）
+		reticle_.SetCenter(title_.GetRingCenter());
+		reticle_.SnapToCenter();
+		reticle_.SetDisplayScale(title_.GetRingScale());
+		reticle_.SetAlpha(title_.GetRingAlpha());
+	} else if (controlLocked) {
+		// 登場演出中は出さない（ボスに被るため）
+		hudAlpha_ = 0.0f;
+		reticle_.SetAlpha(0.0f);
+	} else {
+		// 操作を始めたらフェードイン
+		hudAlpha_ = hudFadeInSec_ > 0.0f ? (std::min)(hudAlpha_ + dt / hudFadeInSec_, 1.0f) : 1.0f;
+		reticle_.SetAlpha(hudAlpha_);
+	}
+
+	if (flow_ != Flow::Title && camera_->IsLockedOn()) {
+		Math::Vector3 aim = boss_->GetObject3d()->GetPosition();
+		aim.y += lockOnAimHeight_;
+		reticle_.SetLockOn(aim, *camera_->GetCamera());
+	} else {
+		reticle_.ClearLockOn();
+	}
+	reticle_.Update(dt);
 }
 
 // =============================================================================
@@ -394,10 +503,8 @@ void GameScene::Object3DDraw() {
 }
 
 void GameScene::SpriteDraw() {
-	// レティクルは登場演出で自機の後ろへ戻ってから出す
-	if (intro_.IsHudVisible()) {
-		reticle_.Draw();
-	}
+	// 配分リング（濃さはタイトル・登場演出に合わせて UpdateReticle で入れている）
+	reticle_.Draw();
 	TextManager::GetInstance()->DrawAll();
 	fadeScreen_->Draw(); // 一番手前
 }
@@ -463,8 +570,19 @@ void GameScene::ImGuiDraw() {
 			ImGui::TextDisabled("y を -1 に近づけるほど真上から。真上だと上から見たときに照り返しがボスに重なる");
 		}
 
+		if (ImGui::CollapsingHeader("Title (タイトル)", ImGuiTreeNodeFlags_DefaultOpen)) {
+			ImGui::Checkbox("シーン開始時にタイトルから", &sTitleEnabled_);
+			ImGui::BeginDisabled(intro_.IsPlaying());
+			if (ImGui::Button("タイトルからやり直す")) {
+				EnterTitle();
+			}
+			ImGui::EndDisabled();
+			ImGui::DragFloat("配分リングのフェードイン (s)", &hudFadeInSec_, 0.01f, 0.0f, 5.0f);
+			title_.DrawImGui();
+		}
+
 		if (ImGui::CollapsingHeader("Boss Intro (登場演出)", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::Checkbox("シーン開始時に再生", &sIntroEnabled_);
+			ImGui::Checkbox("シーン開始時に再生（タイトルを出さないとき）", &sIntroEnabled_);
 			if (ImGui::Button("最初から再生")) {
 				StartIntro();
 			}
