@@ -46,7 +46,7 @@ void EquipmentManager::Initialize(TuboEngine::Camera* camera) {
 // =========================================
 // Update
 // =========================================
-void EquipmentManager::Update(const PlayerEnergyData& energyData, const TuboEngine::Math::Vector3& playerPosition) {
+void EquipmentManager::Update(const PlayerEnergyData& energyData, const TuboEngine::Transform& transform) {
     // シールド出力率を反映
     shield_.SetOutputRate(energyData.shield / 100.0f);
     // 近距離攻撃出力率を反映
@@ -55,11 +55,11 @@ void EquipmentManager::Update(const PlayerEnergyData& energyData, const TuboEngi
     attackranged_.SetOutputRate(energyData.beam / 100.0f);
 
     // シールド更新
-    shield_.Update(playerPosition);
+    shield_.Update(transform.translate);
     // 近距離攻撃更新
-    attackmelee_.Update(playerPosition);
+    attackmelee_.Update(transform.translate);
     // 遠距離攻撃更新
-    attackranged_.Update(playerPosition);
+    attackranged_.Update(transform);
 }
 
 // =========================================

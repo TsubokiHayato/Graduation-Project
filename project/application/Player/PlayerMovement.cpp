@@ -61,26 +61,50 @@ void PlayerMovement::Update(float booster) {
 // 移動処理
 // =============================================================================
 void PlayerMovement::Move(float booster) {
-    Input* input = Input::GetInstance();
+   // Input* input = Input::GetInstance();
     // ブースター出力による移動速度の計算
     float movespeed = CalculateMoveSpeed(booster);
+    // WASD入力を取得
+    Math::Vector3 direction = ReadMoveInput();
+    // 入力がない場合は何もしない
+    float length = std::sqrt(direction.x * direction.x + direction.z * direction.z);
+    if (length <= 0.0001f) {
+        return;
+    }
+    // 方向を正規化
+    direction.x /= length;
+    direction.z /= length;
+
+    //// ロックオン中：相手を基準に動く（W/S = 近づく/離れる、A/D = 周りを回る）
+    //if (hasLockOn_) {
+    //    Math::Vector3 in = ReadMoveInput();
+    //    const float length = std::sqrt(in.x * in.x + in.z * in.z);    
+    //    if (length > 0.0001f) {
+    //        // 斜め入力で速くならないように正規化
+    //        MoveAroundTarget(in.x / length * movespeed, in.z / length * movespeed);
+    //    }
+    //    return;
+    //}
 
     // ロックオン中：相手を基準に動く（W/S = 近づく/離れる、A/D = 周りを回る）
     if (hasLockOn_) {
-        Math::Vector3 in = ReadMoveInput();
-        const float length = std::sqrt(in.x * in.x + in.z * in.z);
-        if (length > 0.0001f) {
-            // 斜め入力で速くならないように正規化
-            MoveAroundTarget(in.x / length * movespeed, in.z / length * movespeed);
-        }
+        // ロックオン対象の方向を向く
+        Math::Vector3 pos = object_->GetPosition();
+        Math::Vector3 targetDirection{ lockOnTarget_.x - pos.x,0.0f,lockOnTarget_.z - pos.z };
+        UpdateFacing(targetDirection);
+        // 斜め入力で速くならないように正規化
+        MoveAroundTarget(direction.x * movespeed, direction.z * movespeed);
         return;
     }
 
+    // 移動中は移動方向を向く
+    UpdateFacing(direction);
+
+    // 移動処理
     Math::Vector3 pos = object_->GetPosition();
-    if (input->PushKey(DIK_D)) pos.x += movespeed;
-    if (input->PushKey(DIK_A)) pos.x -= movespeed;
-    if (input->PushKey(DIK_S)) pos.z -= movespeed;
-    if (input->PushKey(DIK_W)) pos.z += movespeed;
+    pos.x += direction.x * movespeed;
+    pos.z += direction.z * movespeed;
+
     object_->SetPosition(pos);
 }
 
@@ -145,9 +169,18 @@ void PlayerMovement::Dash(float deltaTime) {
     const float step = dashSpeed_ * deltaTime;
     // ロックオン中に始めたダッシュは、相手がいる間は相手を中心に動く
     if (isLockOnDash_ && hasLockOn_) {
+        // ロックオン対象の方向を向く
+        Math::Vector3 pos = object_->GetPosition();
+        Math::Vector3 targetDirection{ lockOnTarget_.x - pos.x,0.0f,lockOnTarget_.z - pos.z };
+        UpdateFacing(targetDirection);
+
         MoveAroundTarget(dashInput_.x * step, dashInput_.z * step);
         return;
     }
+
+    // ダッシュ方向を向く
+    UpdateFacing(dashDirection_);
+
     Math::Vector3 position = object_->GetPosition();
     position.x += dashDirection_.x * step;
     position.z += dashDirection_.z * step;
@@ -199,6 +232,21 @@ void PlayerMovement::MoveAroundTarget(float strafe, float forward) {
     object_->SetPosition(pos);
 }
 
+// =============================================================================
+// 移動方向にプレイヤーの向きを合わせる
+// =============================================================================
+void PlayerMovement::UpdateFacing(const Math::Vector3& direction) {
+    // 水平方向の入力がない場合は向きを変更しない
+    if (std::abs(direction.x) < 0.0001f &&
+        std::abs(direction.z) < 0.0001f) {
+        return;
+    }
+    // +Z方向を正面としたY軸回転
+    float angle = std::atan2(direction.x, direction.z);
+    Math::Vector3 rotation = object_->GetRotation();
+    rotation.y = angle;
+    object_->SetRotation(rotation);
+}
 
 // =============================================================================
 // ImGui（Debug ビルドのみ）

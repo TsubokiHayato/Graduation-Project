@@ -1,6 +1,7 @@
 #pragma once
 #include "JsonManager.h"
 #include "PlayerData.h"
+#include "TransformJson.h"
 
 // JSONファイルのパス
 inline constexpr char kPlayerJsonPath[] = "Resources/Player.json";
@@ -44,16 +45,6 @@ private:
     // 戻り値はdoubleにする
     static double Round3(float value) { return std::round(static_cast<double>(value) * 1000.0) / 1000.0; }
 };
-
-// =========================================
-// TransformのJSON変換
-// =========================================
-#define PLAYER_TRANSFORM_FIELDS(X) \
-    X("scale", scale)              \
-    X("rotate", rotate)            \
-    X("translate", translate)
-
-namespace TuboEngine { TUBO_JSON_DEFINE(Transform, PLAYER_TRANSFORM_FIELDS) }
 
 // =========================================
 // エネルギー配分データのJSON変換

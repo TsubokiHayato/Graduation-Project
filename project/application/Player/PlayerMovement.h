@@ -29,6 +29,9 @@ public:
     void SetLockOnTarget(const TuboEngine::Math::Vector3& target) { hasLockOn_ = true; lockOnTarget_ = target; }
     void ClearLockOnTarget() { hasLockOn_ = false; }
     bool IsLockOnMove() const { return hasLockOn_; }
+
+    // 移動方向にプレイヤーの向きを合わせる
+    void UpdateFacing(const TuboEngine::Math::Vector3& direction);
 private:
     // WASD 入力（x = 右(D)+ / 左(A)-、z = 前(W)+ / 後(S)-）
     TuboEngine::Math::Vector3 ReadMoveInput() const;

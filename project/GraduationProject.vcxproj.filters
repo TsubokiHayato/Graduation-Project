@@ -305,5 +305,8 @@
     <ClInclude Include="application\Player\Equipment\Shield\ShieldEffect.h">
       <Filter>application\Player\Equipment\Shield</Filter>
     </ClInclude>
+    <ClInclude Include="application\Player\TransformJson.h">
+      <Filter>application\Player</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

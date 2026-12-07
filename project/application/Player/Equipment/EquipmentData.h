@@ -42,7 +42,7 @@ struct AttackData {
 // =========================================
 struct MeleeAttackData {
     AttackData attack; //攻撃共通設定
-    TuboEngine::Math::Vector3 offset; // プレイヤー座標からの表示位置
+    TuboEngine::Transform transform;    // 位置・回転・スケール
 };
 
 // =========================================
@@ -50,7 +50,7 @@ struct MeleeAttackData {
 // =========================================
 struct RangedAttackData {
     AttackData attack; //攻撃共通設定
-    TuboEngine::Math::Vector3 offset; // プレイヤー座標からの表示位置
+    TuboEngine::Transform transform;    // 位置・回転・スケール
 };
 
 // =========================================

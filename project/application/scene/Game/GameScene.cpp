@@ -345,8 +345,14 @@ void GameScene::Update() {
 
 	// エネルギーデータ取得
 	const PlayerEnergyData& energyData = player_->GetEnergyOutput()->GetEnergyData();
+	// プレイヤーのTransformを作成
+	TuboEngine::Transform playerTransform{};
+	// 位置・回転・スケールを個別に取得して代入
+	playerTransform.translate = player_->GetPlayerObject()->GetPosition();
+	playerTransform.rotate = player_->GetPlayerObject()->GetRotation();
+	playerTransform.scale = player_->GetPlayerObject()->GetScale();
 	// シールドはプレイヤーの位置が決まった後に追従させる。耐久値はシールド配分で決まる
-	EquipmentManager::GetInstance()->Update(energyData, playerObject->GetPosition());
+	EquipmentManager::GetInstance()->Update(energyData, playerTransform);
 
 	// ---- ボス ----
 	Math::Vector3 playerFoot = playerObject->GetPosition();
