@@ -203,6 +203,7 @@ void GameScene::ApplyLight() {
 // =============================================================================
 void GameScene::EnterTitle() {
 	flow_ = Flow::Title;
+	boss_->ResetHp();
 	boss_->StopAttack();
 	boss_->SetAutoAttack(false);
 	waitingBossStart_ = false;
@@ -250,6 +251,7 @@ void GameScene::StartIntro() {
 	if (flow_ == Flow::Title) {
 		title_.Finish();
 	}
+	boss_->ResetHp();
 	boss_->StopAttack();
 	boss_->SetAutoAttack(false);
 	intro_.Start(player_->GetPlayerObject()->GetPosition());
@@ -321,7 +323,7 @@ void GameScene::Update() {
 		booster_->ClearFaceTarget();
 	}
 
-	// ---- プレイヤー（WASD 移動 / Space ダッシュ）。タイトル・演出中は操作させない ----
+	// ---- プレイヤー（WASD・矢印キーで移動 / Space ダッシュ）。タイトル・演出中は操作させない ----
 	if (!controlLocked) {
 		player_->Update();
 	}
@@ -458,9 +460,12 @@ void GameScene::CheckGameEnd() {
 		FinishGame(ResultScene::Outcome::Lose);
 		return;
 	}
-	// 勝利: ボス撃破。ボスの HP（Ver2.0_Feature_BossHp）が入ったら、ここで
-	//   if (boss_->IsDefeated()) { FinishGame(ResultScene::Outcome::Win); }
-	// とする（または Initialize で boss_->SetDefeatCallback から FinishGame を呼ぶ）
+	// 勝利: ボス撃破（HP が 0）。ボスはその場で攻撃をやめる
+	if (boss_->IsDefeated()) {
+		boss_->StopAttack();
+		boss_->SetAutoAttack(false);
+		FinishGame(ResultScene::Outcome::Win);
+	}
 }
 
 void GameScene::FinishGame(ResultScene::Outcome outcome) {
@@ -573,6 +578,10 @@ void GameScene::Object3DDraw() {
 void GameScene::SpriteDraw() {
 	// 配分リング（濃さはタイトル・登場演出に合わせて UpdateReticle で入れている）
 	reticle_.Draw();
+	// ボスの HP ゲージ（戦闘が始まって HUD が出てから。タイトル・登場演出中は出さない）
+	if (flow_ == Flow::Battle && hudAlpha_ > 0.0f) {
+		boss_->DrawUI();
+	}
 	TextManager::GetInstance()->DrawAll();
 	fadeScreen_->Draw(); // 一番手前
 }
@@ -613,7 +622,7 @@ void GameScene::ImGuiDraw() {
 	ImGui::End();
 
 	if (ImGui::Begin("Game")) {
-		ImGui::Text("WASD: 移動  Space: ダッシュ  Q: ボスにロックオン");
+		ImGui::Text("WASD / 矢印キー: 移動  Space: ダッシュ  Q: ボスにロックオン");
 		ImGui::Text("ロックオン中: W/S = 近づく/離れる  A/D = ボスの周りを回る");
 		ImGui::Text("Lock-on: %s", camera_->IsLockedOn() ? "ON" : "OFF");
 		ImGui::DragFloat("Stage radius", &stageRadius_, 0.1f, 5.0f, 100.0f);

@@ -148,12 +148,27 @@ public:
 	// 自機の方へ向きを変える。旋回速度の上限より速くは回らない
 	void TurnTowardTarget(float deltaTime);
 
+	// ---- HP ----
+
+	// HP を最大に戻す（ゲージも満タンへ）
+	void ResetHp();
+
+	float GetHp() const { return hp_; }
+	float GetMaxHp() const { return maxHp_; }
+	// HP の割合（0〜1。ゲージに渡す）
+	float GetHpRatio() const { return maxHp_ > 0.0f ? hp_ / maxHp_ : 0.0f; }
+	// 倒された（HP が 0）
+	bool IsDefeated() const { return hp_ <= 0.0f; }
+
+	// HP をこれより下げない（チュートリアルで倒れないように 1 など。0 で普通に倒れる）
+	void SetHpFloor(float floor) { hpFloor_ = floor; }
+
 	// ---- 自機の攻撃を受ける ----
 
 	// 線分 start → end が最初に当たる部位（胴体かコア）。当たらなければ part = None
 	RayHit RaycastHurt(const TuboEngine::Math::Vector3& start, const TuboEngine::Math::Vector3& end) const;
 
-	// 攻撃が当たった。direction は攻撃の進む向き。HP はまだ無いので damage は ImGui の表示だけ
+	// 攻撃が当たった。direction は攻撃の進む向き。damage だけ HP が減る（胴体で弾いたときは 0 を渡す）
 	//   Core：効いた。白く光る・攻撃の向きへのけぞって揺れる・火花・コアが強く光る
 	//   Body：装甲で弾いた（効いていない）。のけぞらず、装甲が青白くきらめき、火花が反射の向きへ散り、目が光ってにらむ
 	void ReceiveHit(float damage, const RayHit& hit, const TuboEngine::Math::Vector3& direction);
@@ -368,7 +383,12 @@ private:
 	float contactSparkAccum_ = 0.0f;
 	uint32_t randomState_ = 0x9E3779B9u;                                 // 火花の向きの乱数
 
-	// 被弾の記録（ImGui。HP ができるまでの確認用）
+	// HP
+	float maxHp_ = 2000.0f; // 最大 HP（遠距離ビームは出力 100% でコアに 1 発 184）
+	float hp_ = 2000.0f;
+	float hpFloor_ = 0.0f;   // これより下げない（SetHpFloor）
+
+	// 被弾の記録（ImGui）
 	int deHitCount_ = 0;
 	int deCoreHitCount_ = 0;
 	int deDeflectCount_ = 0;

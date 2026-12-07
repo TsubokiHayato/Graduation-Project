@@ -66,6 +66,9 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 	// HPゲージの生成・初期化
 	hpGauge_ = std::make_unique<BossHPGauge>();
 	hpGauge_->Initialize();
+
+	// HP は満タンから
+	ResetHp();
 }
 
 // =============================================================================
@@ -121,7 +124,7 @@ void Boss::Update(float deltaTime) {
 
 	// HPゲージの更新
 	if (hpGauge_) {
-		//hpGauge_->Update(GetHpRatio(), deltaTime);
+		hpGauge_->Update(GetHpRatio(), deltaTime);
 	}
 
 	UpdateModel(dt);
@@ -598,6 +601,41 @@ void Boss::DrawImGui() {
 		ImGui::TextColored({1.0f, 0.3f, 0.3f, 1.0f}, "薙ぎ払いの半径がステージ半径(%.1f)以上です", stageRadius_);
 	}
 
+	if (ImGui::CollapsingHeader("HP")) {
+
+		ImGui::ProgressBar(GetHpRatio(), {-1.0f, 0.0f});
+
+		ImGui::Text("HP %.0f / %.0f%s", hp_, maxHp_, IsDefeated() ? "（撃破）" : "");
+
+		if (ImGui::DragFloat("最大 HP", &maxHp_, 10.0f, 1.0f, 100000.0f)) {
+
+			hp_ = (std::min)(hp_, maxHp_);
+		}
+
+		ImGui::SliderFloat("今の HP", &hp_, 0.0f, maxHp_);
+
+		ImGui::DragFloat("これより下げない", &hpFloor_, 1.0f, 0.0f, maxHp_);
+
+		if (ImGui::Button("満タンに戻す")) {
+
+			ResetHp();
+		}
+
+		ImGui::SameLine();
+
+		if (ImGui::Button("テスト：100 ダメージ")) {
+
+			hp_ = (std::max)(hp_ - 100.0f, (std::min)(hpFloor_, hp_));
+		}
+
+		if (hpGauge_ && ImGui::TreeNode("HP ゲージ（BossHPGauge）")) {
+
+			hpGauge_->DrawImGui();
+
+			ImGui::TreePop();
+		}
+	}
+
 	if (ImGui::CollapsingHeader("Hit (被弾・くらい判定)")) {
 
 		ImGui::Text("当たった回数 %d（コア %d / 装甲で弾いた %d）", deHitCount_, deCoreHitCount_, deDeflectCount_);
@@ -902,6 +940,12 @@ void Boss::ReceiveHit(float damage, const RayHit& hit, const Math::Vector3& dire
 
 	deDamageTotal_ += damage;
 
+	// HP を減らす（SetHpFloor より下げない）
+	if (damage > 0.0f && hp_ > 0.0f) {
+
+		hp_ = (std::max)(hp_ - damage, (std::min)(hpFloor_, hp_));
+	}
+
 	// ---- 装甲で弾いた（胴体。効いていない）----
 	//   のけぞらない・白く光らない。装甲が一瞬きらめいて、火花は反射の向きへ鋭く散る。目が光ってにらむ
 	if (!core) {
@@ -943,6 +987,11 @@ void Boss::ReceiveHit(float damage, const RayHit& hit, const Math::Vector3& dire
 	const int count = static_cast<int>(static_cast<float>(react_.sparkCount) * (core ? react_.coreScale : 1.0f));
 
 	SpawnSparks(hit.point, {-direction.x, -direction.y, -direction.z}, count, 1.3f, true, 0.9f, 0.5f);
+}
+
+void Boss::ResetHp() {
+
+	hp_ = maxHp_;
 }
 
 void Boss::SetBeamContact(const RayHit& hit, const Math::Vector3& direction) {

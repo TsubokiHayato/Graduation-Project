@@ -46,7 +46,9 @@ void PlayerMovement::Update(float booster) {
     }
 
     // 移動入力確認
-    bool isMoving = input->PushKey(DIK_W) || input->PushKey(DIK_A) || input->PushKey(DIK_S) || input->PushKey(DIK_D);
+    // WASD・矢印キー（ReadMoveInput と同じキー）
+    bool isMoving = input->PushKey(DIK_W) || input->PushKey(DIK_A) || input->PushKey(DIK_S) || input->PushKey(DIK_D) ||
+        input->PushKey(DIK_UP) || input->PushKey(DIK_LEFT) || input->PushKey(DIK_DOWN) || input->PushKey(DIK_RIGHT);
     // SPACEを押した瞬間にダッシュ
     if (isMoving && input->PushKey(DIK_SPACE) && dashCooldownTimer_ <= 0.0f) {
         StartDash(booster);
@@ -188,15 +190,15 @@ void PlayerMovement::Dash(float deltaTime) {
 }
 
 // =============================================================================
-// WASD 入力
+// WASD・矢印キー入力（どちらでも同じ。同時に押しても 1 として扱う）
 // =============================================================================
 Math::Vector3 PlayerMovement::ReadMoveInput() const {
     Input* input = Input::GetInstance();
     Math::Vector3 in{};
-    if (input->PushKey(DIK_D)) in.x += 1.0f;
-    if (input->PushKey(DIK_A)) in.x -= 1.0f;
-    if (input->PushKey(DIK_W)) in.z += 1.0f;
-    if (input->PushKey(DIK_S)) in.z -= 1.0f;
+    if (input->PushKey(DIK_D) || input->PushKey(DIK_RIGHT)) in.x += 1.0f;
+    if (input->PushKey(DIK_A) || input->PushKey(DIK_LEFT)) in.x -= 1.0f;
+    if (input->PushKey(DIK_W) || input->PushKey(DIK_UP)) in.z += 1.0f;
+    if (input->PushKey(DIK_S) || input->PushKey(DIK_DOWN)) in.z -= 1.0f;
     return in;
 }
 
