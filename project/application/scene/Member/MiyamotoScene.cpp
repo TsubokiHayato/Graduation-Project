@@ -32,9 +32,12 @@ void MiyamotoScene::Initialize()
 	terrain_->SetPosition({ 0.0f, 0.0f, 0.0f });
 	terrain_->SetScale(stageSize_);
 
+	
+
 	skybox_ = std::make_unique<SkyBox>();
 	skybox_->Initialize("DDS/skybox.dds");	
 	skybox_->SetCamera(camera_.get());
+
 }
 
 // =============================================================================
@@ -77,6 +80,7 @@ void MiyamotoScene::Update()
 	axis_->Update();
 	terrain_->Update();
 
+
 	skybox_->SetScale({ 5.0f,5.0f,5.0f });
 
 	skybox_->Update();
@@ -90,6 +94,7 @@ void MiyamotoScene::Update()
 void MiyamotoScene::Object3DDraw() {
 	axis_->Draw();
 	terrain_->Draw();
+
 	skybox_->Draw();
 }
 

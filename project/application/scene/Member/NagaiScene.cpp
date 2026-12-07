@@ -126,7 +126,9 @@ void NagaiScene::SpriteDraw() {
 	TextManager::GetInstance()->DrawAll();
 }
 
-void NagaiScene::ParticleDraw() {}
+void NagaiScene::ParticleDraw() {
+	boss_->DrawEffects(); // ボスの攻撃のエフェクト（危険範囲・ビーム・弾など）
+}
 
 // =============================================================================
 //  ImGui（Debug ビルドのみ）

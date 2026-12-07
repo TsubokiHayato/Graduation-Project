@@ -23,6 +23,11 @@ const char* const kPartNames[] = {"近接 (黄)", "遠距離 (緑)", "シール�
 //  初期化・出力の設定
 // =============================================================================
 void Reticle::Initialize() {
+	// 調整パラメータを JSON から読み込む（current → 無ければ default → ファイルが無ければコードの既定値）
+	ReticleData data = MakeData();
+	json_.Load(data);
+	ApplyData(data);
+
 	pool_.clear();
 	used_ = 0;
 	displayed_ = targets_;
@@ -38,6 +43,70 @@ void Reticle::SetOutputs(const std::array<float, kPartCount>& outputs) {
 
 void Reticle::SetOutput(Part part, float percent) {
 	targets_[static_cast<int>(part)] = (std::max)(percent, 0.0f);
+}
+
+// =============================================================================
+//  調整パラメータ ⇔ ReticleData
+// =============================================================================
+ReticleData Reticle::MakeData() const {
+	ReticleData data;
+	data.center = center_;
+	data.innerradius = innerRadius_;
+	data.innerthickness = innerThickness_;
+	data.crosssize = crossSize_;
+	data.crossthickness = crossThickness_;
+	data.gaugeradius = gaugeRadius_;
+	data.gaugethickness = gaugeThickness_;
+	data.gap = gapDegrees_;
+	data.arrowsize = arrowSize_;
+	data.segment = segmentDegrees_;
+	data.followspeed = followSpeed_;
+	data.outlinewidth = outlineWidth_;
+	data.basecolor = baseColor_;
+	data.trackcolor = trackColor_;
+	data.outlinecolor = outlineColor_;
+	data.meleecolor = colors_[static_cast<int>(Part::Melee)];
+	data.rangedcolor = colors_[static_cast<int>(Part::Ranged)];
+	data.shieldcolor = colors_[static_cast<int>(Part::Shield)];
+	data.boostercolor = colors_[static_cast<int>(Part::Booster)];
+	data.movespeed = moveSpeed_;
+	data.lockonspeed = lockOnSpeed_;
+	data.bracketradius = bracketRadius_;
+	data.bracketlength = bracketLength_;
+	data.bracketthickness = bracketThickness_;
+	data.screenmargin = screenMargin_;
+	data.lockoncolor = lockOnColor_;
+	return data;
+}
+
+void Reticle::ApplyData(const ReticleData& data) {
+	center_ = data.center;
+	innerRadius_ = data.innerradius;
+	innerThickness_ = data.innerthickness;
+	crossSize_ = data.crosssize;
+	crossThickness_ = data.crossthickness;
+	gaugeRadius_ = data.gaugeradius;
+	gaugeThickness_ = data.gaugethickness;
+	gapDegrees_ = data.gap;
+	arrowSize_ = data.arrowsize;
+	// 0 以下だと円弧のバーの本数が無限大になるので下限をつける
+	segmentDegrees_ = (std::max)(data.segment, 0.5f);
+	followSpeed_ = data.followspeed;
+	outlineWidth_ = data.outlinewidth;
+	baseColor_ = data.basecolor;
+	trackColor_ = data.trackcolor;
+	outlineColor_ = data.outlinecolor;
+	colors_[static_cast<int>(Part::Melee)] = data.meleecolor;
+	colors_[static_cast<int>(Part::Ranged)] = data.rangedcolor;
+	colors_[static_cast<int>(Part::Shield)] = data.shieldcolor;
+	colors_[static_cast<int>(Part::Booster)] = data.boostercolor;
+	moveSpeed_ = data.movespeed;
+	lockOnSpeed_ = data.lockonspeed;
+	bracketRadius_ = data.bracketradius;
+	bracketLength_ = data.bracketlength;
+	bracketThickness_ = data.bracketthickness;
+	screenMargin_ = data.screenmargin;
+	lockOnColor_ = data.lockoncolor;
 }
 
 // =============================================================================
@@ -64,8 +133,10 @@ void Reticle::Update(float deltaTime) {
 	PlaceArc(innerRadius_, 0.0f, 2.0f * kPi, innerThickness_, baseColor_);
 
 	// 中心の「＋」
-	PlaceBar(drawCenter_, 0.0f, crossSize_, crossThickness_, baseColor_);
-	PlaceBar(drawCenter_, kPi * 0.5f, crossSize_, crossThickness_, baseColor_);
+	if (crossVisible_) {
+		PlaceBar(drawCenter_, 0.0f, crossSize_, crossThickness_, baseColor_);
+		PlaceBar(drawCenter_, kPi * 0.5f, crossSize_, crossThickness_, baseColor_);
+	}
 
 	// 100% 分の土台の輪（割り振っていないエネルギーはこの色のまま見える）
 	PlaceArc(gaugeRadius_, 0.0f, 2.0f * kPi, gaugeThickness_, trackColor_);
@@ -84,7 +155,8 @@ void Reticle::Update(float deltaTime) {
 		for (int i = 0; i < kPartCount; ++i) {
 			if (displayed_[i] < kMinVisiblePercent) { continue; }
 			float sweep = available * (displayed_[i] / (std::max)(total, 100.0f));
-			PlaceArc(gaugeRadius_, angle, sweep, gaugeThickness_, colors_[i]);
+			const float thickness = (highlightMask_ & (1u << i)) ? gaugeThickness_ * highlightThickness_ : gaugeThickness_;
+			PlaceArc(gaugeRadius_, angle, sweep, thickness, colors_[i]);
 			PlaceArrowHead(gaugeRadius_, angle + sweep, colors_[i]);
 			angle += sweep + gap;
 		}
@@ -97,6 +169,9 @@ void Reticle::Update(float deltaTime) {
 
 	// 縁取りを先に全部置き、その上に本体を置く（縁取りが隣の本体に重ならない）
 	used_ = 0;
+	if (alpha_ <= 0.0f) {
+		return; // 見えないので置かない
+	}
 	if (outlineWidth_ > 0.0f) {
 		for (const Bar& bar : bars_) {
 			Vector4 color = outlineColor_;
@@ -114,6 +189,9 @@ void Reticle::Update(float deltaTime) {
 }
 
 void Reticle::Draw() {
+	if (alpha_ <= 0.0f) {
+		return;
+	}
 	for (size_t i = 0; i < used_; ++i) {
 		pool_[i]->Draw();
 	}
@@ -139,10 +217,13 @@ void Reticle::AcquireSprite(Vector2 mid, float angle, Vector2 size, const Vector
 		pool_.push_back(std::move(sprite));
 	}
 	TuboEngine::Sprite* sprite = pool_[used_++].get();
-	sprite->SetPosition(mid);
+	// 見せ方の倍率（描く中心を基準に拡大）と全体の濃さ
+	sprite->SetPosition({drawCenter_.x + (mid.x - drawCenter_.x) * displayScale_, drawCenter_.y + (mid.y - drawCenter_.y) * displayScale_});
 	sprite->SetRotation(angle);
-	sprite->SetSize(size);
-	sprite->SetColor(color);
+	sprite->SetSize({size.x * displayScale_, size.y * displayScale_});
+	Vector4 c = color;
+	c.w *= alpha_;
+	sprite->SetColor(c);
 }
 
 void Reticle::PlaceArc(float radius, float startAngle, float sweep, float thickness, const Vector4& color) {
@@ -234,6 +315,21 @@ void Reticle::SetLockOn(const TuboEngine::Math::Vector3& targetWorld, const Tubo
 void Reticle::DrawImGui() {
 #ifdef USE_IMGUI
 	ImGui::Begin("Reticle");
+
+	// ---- JSON 保存・読み込み（Resources/Reticle.json） ----
+	if (ImGui::Button("Save")) {
+		json_.Save(MakeData());
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Reset (default)")) {
+		ReticleData data = MakeData();
+		json_.Reset(data);
+		ApplyData(data);
+	}
+	ImGui::SameLine();
+	ImGui::TextDisabled("%s", json_.HasCurrent() ? "current" : "default");
+	ImGui::Separator();
+
 	ImGui::Text("出力配分（合計 %.0f%%）", targets_[0] + targets_[1] + targets_[2] + targets_[3]);
 	for (int i = 0; i < kPartCount; ++i) {
 		ImGui::SliderFloat(kPartNames[i], &targets_[i], 0.0f, 100.0f, "%.0f%%");

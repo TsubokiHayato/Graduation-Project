@@ -25,6 +25,11 @@ public:
     // 設定データを反映（オブジェクトは再生成しない）
     void ApplySettings(const ShieldData& data);
 
+    // 残量を 0 に固定して回復も止める（ボスの登場演出の間など。シールドの描画も消える）
+    // false に戻すと、リチャージ待ちを飛ばしてすぐに回復が始まる
+    void SetHold(bool hold);
+    bool IsHold() const { return hold_; }
+
     // スケール演出開始
     void StartScaleAnimation(float startScale, float endScale, float duration);
     // スケール演出更新
@@ -40,6 +45,8 @@ private:
     bool isrecharging_;        // リチャージ中かどうか
     // ImGuiで設定編集中かどうかの変数
     bool isediting_;
+    // 残量を 0 に固定中（SetHold）
+    bool hold_ = false;
 public:
 	// シールドデータ取得
     ShieldData GetShieldData() const { return data_; }

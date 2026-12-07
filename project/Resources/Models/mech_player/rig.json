@@ -1,0 +1,461 @@
+{
+  "source": "player_mech_anim.glb",
+  "animationFile": "anim.glb",
+  "nodes": [
+    {
+      "name": "PlayerMech",
+      "parent": -1,
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Body",
+      "parent": 0,
+      "translation": [
+        0.0,
+        1.1,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": 1,
+      "translation": [
+        0.0,
+        0.5599999999999998,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "ShieldArm",
+      "parent": 1,
+      "translation": [
+        0.6,
+        0.31999999999999984,
+        -0.02
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "NearArm",
+      "parent": 1,
+      "translation": [
+        -0.6,
+        0.31999999999999984,
+        -0.02
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "FarCannon",
+      "parent": 1,
+      "translation": [
+        0.4,
+        0.5599999999999998,
+        -0.08
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "FarBarrel",
+      "parent": 5,
+      "translation": [
+        0.0,
+        0.1200000000000001,
+        0.03
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "FarMuzzle",
+      "parent": 6,
+      "translation": [
+        0.0,
+        0.0,
+        0.75
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Booster",
+      "parent": 1,
+      "translation": [
+        0.0,
+        0.19999999999999996,
+        -0.38
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "node": 1,
+      "file": "Body__Body_Light.obj",
+      "material": "Body_Light",
+      "color": [
+        0.8,
+        0.81,
+        0.83,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 1,
+      "file": "Body__Body_Dark.obj",
+      "material": "Body_Dark",
+      "color": [
+        0.22,
+        0.23,
+        0.26,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 1,
+      "file": "Body__Glow_Shield.obj",
+      "material": "Glow_Shield",
+      "color": [
+        0.35,
+        0.65,
+        1.0,
+        1.0
+      ],
+      "glow": true
+    },
+    {
+      "node": 1,
+      "file": "Body__Glow_Near.obj",
+      "material": "Glow_Near",
+      "color": [
+        1.0,
+        0.36,
+        0.36,
+        1.0
+      ],
+      "glow": true
+    },
+    {
+      "node": 1,
+      "file": "Body__Glow_Booster.obj",
+      "material": "Glow_Booster",
+      "color": [
+        0.4,
+        1.0,
+        0.5,
+        1.0
+      ],
+      "glow": true
+    },
+    {
+      "node": 2,
+      "file": "Head__Body_Dark.obj",
+      "material": "Body_Dark",
+      "color": [
+        0.22,
+        0.23,
+        0.26,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 2,
+      "file": "Head__Glow_Visor.obj",
+      "material": "Glow_Visor",
+      "color": [
+        0.85,
+        0.95,
+        1.0,
+        1.0
+      ],
+      "glow": true
+    },
+    {
+      "node": 2,
+      "file": "Head__Body_Light.obj",
+      "material": "Body_Light",
+      "color": [
+        0.8,
+        0.81,
+        0.83,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 3,
+      "file": "ShieldArm__Body_Dark.obj",
+      "material": "Body_Dark",
+      "color": [
+        0.22,
+        0.23,
+        0.26,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 3,
+      "file": "ShieldArm__Body_Light.obj",
+      "material": "Body_Light",
+      "color": [
+        0.8,
+        0.81,
+        0.83,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 3,
+      "file": "ShieldArm__Glow_Shield.obj",
+      "material": "Glow_Shield",
+      "color": [
+        0.35,
+        0.65,
+        1.0,
+        1.0
+      ],
+      "glow": true
+    },
+    {
+      "node": 4,
+      "file": "NearArm__Body_Dark.obj",
+      "material": "Body_Dark",
+      "color": [
+        0.22,
+        0.23,
+        0.26,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 4,
+      "file": "NearArm__Body_Light.obj",
+      "material": "Body_Light",
+      "color": [
+        0.8,
+        0.81,
+        0.83,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 4,
+      "file": "NearArm__Glow_Near.obj",
+      "material": "Glow_Near",
+      "color": [
+        1.0,
+        0.36,
+        0.36,
+        1.0
+      ],
+      "glow": true
+    },
+    {
+      "node": 5,
+      "file": "FarCannon__Body_Dark.obj",
+      "material": "Body_Dark",
+      "color": [
+        0.22,
+        0.23,
+        0.26,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 6,
+      "file": "FarBarrel__Body_Light.obj",
+      "material": "Body_Light",
+      "color": [
+        0.8,
+        0.81,
+        0.83,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 6,
+      "file": "FarBarrel__Body_Dark.obj",
+      "material": "Body_Dark",
+      "color": [
+        0.22,
+        0.23,
+        0.26,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 6,
+      "file": "FarBarrel__Glow_Far.obj",
+      "material": "Glow_Far",
+      "color": [
+        1.0,
+        0.85,
+        0.3,
+        1.0
+      ],
+      "glow": true
+    },
+    {
+      "node": 7,
+      "file": "FarMuzzle__Glow_Far.obj",
+      "material": "Glow_Far",
+      "color": [
+        1.0,
+        0.85,
+        0.3,
+        1.0
+      ],
+      "glow": true
+    },
+    {
+      "node": 8,
+      "file": "Booster__Body_Light.obj",
+      "material": "Body_Light",
+      "color": [
+        0.8,
+        0.81,
+        0.83,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 8,
+      "file": "Booster__Body_Dark.obj",
+      "material": "Body_Dark",
+      "color": [
+        0.22,
+        0.23,
+        0.26,
+        1.0
+      ],
+      "glow": false
+    },
+    {
+      "node": 8,
+      "file": "Booster__Glow_Booster.obj",
+      "material": "Glow_Booster",
+      "color": [
+        0.4,
+        1.0,
+        0.5,
+        1.0
+      ],
+      "glow": true
+    }
+  ],
+  "animations": [
+    "Idle",
+    "Move_Forward",
+    "Move_Back",
+    "Move_Left",
+    "Move_Right",
+    "Attack_Near",
+    "Attack_Far"
+  ]
+}

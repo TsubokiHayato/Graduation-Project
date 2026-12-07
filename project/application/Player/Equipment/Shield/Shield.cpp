@@ -16,6 +16,7 @@ void Shield::Initialize(const ShieldData& data, TuboEngine::Camera* camera) {
     rechargetimer_ = 0.0f;
     isrecharging_ = false;
     isediting_ = false;
+    hold_ = false;
     // 現在値を最大値以内に収める
     data_.shield = std::clamp(data_.shield, 0.0f, effectivemaxshield_);
     // シールドエフェクト（ハニカム球）の生成、初期化
@@ -30,8 +31,13 @@ void Shield::Initialize(const ShieldData& data, TuboEngine::Camera* camera) {
 void Shield::Update(const TuboEngine::Math::Vector3& playerPosition) {
     constexpr float kDeltaTime = 1.0f / 60.0f;
 
+    // 固定中は 0 のまま（回復しない）
+    if (hold_) {
+        data_.shield = 0.0f;
+        data_.isvisible = false;
+    }
     // ImGuiで設定編集中でなければリチャージ処理
-    if (!isediting_) {
+    else if (!isediting_) {
         UpdateRecharge(kDeltaTime);
     }
 
@@ -125,6 +131,26 @@ void Shield::UpdateRecharge(float deltaTime) {
     data_.shield += data_.rechargerate * deltaTime;
     // 最大値を超えないようにする
     data_.shield = std::min(data_.shield, effectivemaxshield_);
+}
+
+// =========================================
+// 残量の固定（ボスの登場演出など）
+// =========================================
+void Shield::SetHold(bool hold) {
+    if (hold == hold_) {
+        return;
+    }
+    hold_ = hold;
+    isrecharging_ = false;
+    if (hold) {
+        // 破壊演出は出さずに、そのまま 0 にする
+        data_.shield = 0.0f;
+        data_.isvisible = false;
+        rechargetimer_ = 0.0f;
+    } else {
+        // 解除したらリチャージ待ちを飛ばして、すぐに回復を始める
+        rechargetimer_ = data_.rechargetime;
+    }
 }
 
 // =========================================

@@ -6,6 +6,9 @@
 #include "EditorObjects.h"
 #include "WinApp.h"
 #include "Player/Equipment/EquipmentManager.h"
+#include "SceneManager.h"
+#include "GameScenes.h"
+#include "JsonManager.h"
 #include <algorithm>
 #include <cmath>
 #ifdef USE_IMGUI
@@ -19,6 +22,21 @@ namespace {
 constexpr float kGroundHeight = 0.0f;
 // プレイヤー（block.obj は 2x2x2 の箱）の中心から足元までの高さ
 constexpr float kPlayerHalfHeight = 1.0f;
+// ゲームループの ON/OFF を保存するファイル
+const char* const kGameLoopJsonPath = "Resources/GameLoop.json";
+// このシーンの文字（登場演出の「MISSION START」＋タイトル画面の title_*）
+const char* const kTextLayoutPath = "Resources/Text/Game.json";
+
+// 1〜4 の長押しで押している部位（PlayerEnergyOutput の並び：シールド, 近距離, 遠距離, ブースター）を
+// Reticle::Part の並び（近接, 遠距離, シールド, ブースター）に直す
+uint32_t ToReticleMask(uint32_t energyMask) {
+	uint32_t mask = 0;
+	if (energyMask & 1u) { mask |= 1u << static_cast<int>(Reticle::Part::Shield); }
+	if (energyMask & 2u) { mask |= 1u << static_cast<int>(Reticle::Part::Melee); }
+	if (energyMask & 4u) { mask |= 1u << static_cast<int>(Reticle::Part::Ranged); }
+	if (energyMask & 8u) { mask |= 1u << static_cast<int>(Reticle::Part::Booster); }
+	return mask;
+}
 
 // ステージの縁をラインで描く（Nagai シーンより）
 void DrawStageCircle(float radius, const Math::Vector4& color) {
@@ -38,6 +56,14 @@ void DrawStageCircle(float radius, const Math::Vector4& color) {
 //  Initialize
 // =============================================================================
 void GameScene::Initialize() {
+	// ---- ゲームループ ----
+	LoadLoopSetting();
+	isFinishing_ = false;
+	finishTimer_ = 0.0f;
+	fadeStarted_ = false;
+	fadeScreen_ = std::make_unique<FadeScreen>();
+	fadeScreen_->Initialize(); // 入場は黒からフェードイン
+
 	// ---- カメラ（Tsuboki の UniversalCamera） ----
 	camera_ = std::make_unique<TuboEngine::UniversalCamera>();
 	if (!camera_->LoadPresets("Resources/Camera/presets.json", /*logIfMissing*/ false)) {
@@ -56,6 +82,33 @@ void GameScene::Initialize() {
 	terrain_->SetCamera(camera_->GetCamera());
 	terrain_->SetPosition({0.0f, kGroundHeight, 0.0f});
 	terrain_->SetScale({stageRadius_, 1.0f, stageRadius_});
+	ApplyLight();
+
+	for (int i = 0; i < virticalPillarCount_; ++i)
+	{
+		for (int j = 0; j < horizontalPillarCount_; ++j)
+		{
+			TuboEngine::Math::Vector3 offset = {
+				(j - (horizontalPillarCount_ - 1) / 2.0f) * pillarSpacing_,
+				0.0f,
+				(i - (virticalPillarCount_ - 1) / 2.0f) * pillarSpacing_
+			};
+
+			// 中心位置なら配置しない
+			if (offset.x == 0.0f && offset.z == 0.0f)
+			{
+				continue;
+			}
+
+			auto pillar = std::make_unique<Object3d>();
+			pillar->Initialize("pillar/pillar.obj");
+			pillar->SetCamera(camera_->GetCamera());
+			pillar->SetPosition(centerPosition_ + offset);
+			pillar->SetScale({ 0.5f, 0.5f, 0.5f });
+
+			pillars_.push_back(std::move(pillar));
+		}
+	}
 
 	// ---- プレイヤー（Onodera） ----
 	player_ = std::make_unique<Player>();
@@ -73,13 +126,21 @@ void GameScene::Initialize() {
 
 	// ---- ブースター（Tsuboki） ----
 	booster_ = std::make_unique<PlayerBooster>();
-	booster_->SetMountOffset(0, {0.6f, 0.3f, -1.0f});  // 右
-	booster_->SetMountOffset(1, {-0.6f, 0.3f, -1.0f}); // 左
+	// プレイヤー機のモデル。読めたら、噴射の位置を背中の噴射口に合わせる（コーンのノズルは描かない）
+	if (playerMech_.Initialize(camera_->GetCamera())) {
+		booster_->SetMountOffset(0, PlayerMech::kBoosterMountRight);
+		booster_->SetMountOffset(1, PlayerMech::kBoosterMountLeft);
+		booster_->SetNozzleScale({0.15f, 0.2f, 0.15f});
+	} else {
+		booster_->SetMountOffset(0, {0.6f, 0.3f, -1.0f});  // 右
+		booster_->SetMountOffset(1, {-0.6f, 0.3f, -1.0f}); // 左
+	}
 	booster_->Initialize(player_->GetPlayerObject(), camera_->GetCamera());
 	booster_->SetGroundHeight(kGroundHeight);
 
 	// ---- ボス（Nagai） ----
 	boss_ = std::make_unique<Boss>();
+	boss_->SetAutoAttack(false); // 攻撃は登場演出が終わってから始める（StartIntro / UpdateBossStart）
 	boss_->Initialize(camera_->GetCamera(), {0.0f, kGroundHeight, 0.0f});
 	boss_->SetStageRadius(stageRadius_);
 	boss_->SetHitCallback([this](float damage) { OnBossHit(damage); });
@@ -88,9 +149,12 @@ void GameScene::Initialize() {
 	warningRenderer_.Initialize(camera_->GetCamera());
 
 	// ---- レティクル（画面中央） ----
-	reticle_.Initialize();
+	// 先に画面中央を入れておき、Reticle.json に保存した Center があれば Initialize で上書きする
 	TuboEngine::WinApp* winApp = TuboEngine::WinApp::GetInstance();
 	reticle_.SetCenter({winApp->GetClientWidth() * 0.5f, winApp->GetClientHeight() * 0.5f});
+	reticle_.Initialize();
+	reticleHome_ = reticle_.GetCenter();
+	hudAlpha_ = 1.0f;
 
 	// ---- カメラの追従対象 ----
 	// player は足元の位置を渡す（プリセットが足元基準のため）
@@ -102,7 +166,110 @@ void GameScene::Initialize() {
 	camera_->AddTarget("boss", [this] { return boss_->GetObject3d()->GetPosition(); });
 	camera_->SetTarget("player", 0.0f);
 	camera_->SetViewMode(TuboEngine::UniversalCamera::ViewMode::Behind, 0.0f);
+
+	// ---- ボスの登場演出・タイトル ----
+	intro_.Initialize(camera_.get(), boss_.get());
+	// 「MISSION START」とタイトルの文字をまとめて読み込む（BossIntro.json を読み直したあとに上書きする）
+	TextManager::GetInstance()->LoadTextLayout(kTextLayoutPath);
+	title_.Initialize(camera_.get(), boss_.get());
+	waitingBossStart_ = false;
+	if (sTitleEnabled_) {
+		EnterTitle();
+	} else if (sIntroEnabled_) {
+		StartIntro();
+	} else {
+		boss_->SetAutoAttack(true);
+		flow_ = Flow::Battle;
+	}
+
 	camera_->Update(0.0f);
+}
+
+// =============================================================================
+//  ライト
+// =============================================================================
+void GameScene::ApplyLight() {
+	// 平行光源は全 Object3d で共有なので、どのオブジェクトから設定しても同じ
+	const float length = sunDirection_.Length();
+	const Math::Vector3 direction = length > 0.0001f ? sunDirection_ / length : Math::Vector3{0.0f, -1.0f, 0.0f};
+	terrain_->SetLightDirection(direction);
+	terrain_->SetLightIntensity(sunIntensity_);
+	// 地面は照り返し無し（0: 平行光源の拡散反射のみ）。ボス・自機は従来どおり Phong（1）で立体感を出す
+	terrain_->SetLightType(terrainSpecular_ ? 1 : 0);
+}
+
+// =============================================================================
+//  タイトル
+// =============================================================================
+void GameScene::EnterTitle() {
+	flow_ = Flow::Title;
+	boss_->StopAttack();
+	boss_->SetAutoAttack(false);
+	waitingBossStart_ = false;
+	camera_->ClearLockOn(0.0f);
+	title_.Enter(player_->GetPlayerObject()->GetPosition());
+	// タイトル中はシールドを見せる（配分を試すと厚さが変わる）。決定したら 0 にして隠す
+	EquipmentManager::GetInstance()->GetShield()->SetHold(false);
+	// 配分リングはタイトルの位置・大きさで、中心の「＋」は出さない
+	reticle_.ClearLockOn();
+	reticle_.SetCenter(title_.GetRingCenter());
+	reticle_.SnapToCenter();
+	reticle_.SetDisplayScale(title_.GetRingScale());
+	reticle_.SetCrossVisible(false);
+	reticle_.SetAlpha(0.0f);
+}
+
+void GameScene::StartIntroFromTitle() {
+	const TuboEngine::UniversalCamera::View& view = title_.GetView();
+	boss_->StopAttack();
+	boss_->SetAutoAttack(false);
+	intro_.StartFromTitle(player_->GetPlayerObject()->GetPosition(), view.eye, view.lookAt, view.fovDeg, title_.GetBossColor(),
+	                      title_.GetBossGlow());
+	title_.Finish();
+	EquipmentManager::GetInstance()->GetShield()->SetHold(true);
+	waitingBossStart_ = true;
+	bossStartTimer_ = 0.0f;
+	flow_ = Flow::Intro;
+	ResetReticleForBattle();
+}
+
+void GameScene::ResetReticleForBattle() {
+	reticle_.SetCenter(reticleHome_);
+	reticle_.SnapToCenter();
+	reticle_.SetDisplayScale(1.0f);
+	reticle_.SetCrossVisible(true);
+	reticle_.SetHighlightMask(0);
+	hudAlpha_ = 0.0f;
+	reticle_.SetAlpha(0.0f);
+}
+
+// =============================================================================
+//  ボスの登場演出
+// =============================================================================
+void GameScene::StartIntro() {
+	if (flow_ == Flow::Title) {
+		title_.Finish();
+	}
+	boss_->StopAttack();
+	boss_->SetAutoAttack(false);
+	intro_.Start(player_->GetPlayerObject()->GetPosition());
+	// 演出中はシールドを 0 にして消しておく（ボスの正面のカットで手前の自機のシールドがボスに被るため）
+	EquipmentManager::GetInstance()->GetShield()->SetHold(true);
+	waitingBossStart_ = true;
+	bossStartTimer_ = 0.0f;
+	flow_ = Flow::Intro;
+	ResetReticleForBattle();
+}
+
+void GameScene::UpdateBossStart(float dt) {
+	if (!waitingBossStart_ || intro_.IsControlLocked()) {
+		return;
+	}
+	bossStartTimer_ += dt;
+	if (bossStartTimer_ >= bossStartDelaySec_) {
+		boss_->SetAutoAttack(true);
+		waitingBossStart_ = false;
+	}
 }
 
 // =============================================================================
@@ -111,8 +278,33 @@ void GameScene::Initialize() {
 void GameScene::Update() {
 	const float dt = TuboEngine::Time::DeltaTime();
 
-	// ---- Q でボスにロックオン切り替え（ゼルダの注目） ----
-	if (Input::GetInstance()->TriggerKey(DIK_Q)) {
+	// ---- タイトル（カメラとボスの姿を動かすので、それぞれの Update より前）----
+	// タイトル中は移動・攻撃はできないが、配分（1〜4 の長押し / スライダー）は試せる
+	if (flow_ == Flow::Title) {
+		player_->GetEnergyOutput()->Update();
+	}
+	title_.Update(dt, flow_ == Flow::Title ? player_->GetEnergyOutput()->GetHeldMask() : 0u);
+	if (flow_ == Flow::Title && title_.IsFinished()) {
+		StartIntroFromTitle();
+	}
+
+	// ---- ボスの登場演出（カメラとボスの姿を動かすので、それぞれの Update より前） ----
+	intro_.Update(dt);
+	const bool inTitle = flow_ == Flow::Title;
+	const bool introLocked = intro_.IsControlLocked();
+	const bool controlLocked = inTitle || introLocked;
+	if (inTitle) {
+		// 決定したらシールドを 0 にして隠す（登場演出の間はそのまま）
+		EquipmentManager::GetInstance()->GetShield()->SetHold(title_.IsDecided());
+	} else if (!introLocked) {
+		// 操作できるようになったら、シールドの回復を始める
+		EquipmentManager::GetInstance()->GetShield()->SetHold(false);
+		flow_ = Flow::Battle;
+	}
+	UpdateBossStart(dt);
+
+	// ---- Q でボスにロックオン切り替え（ゼルダの注目）。タイトル・演出中は受け付けない ----
+	if (!controlLocked && Input::GetInstance()->TriggerKey(DIK_Q)) {
 		if (camera_->IsLockedOn()) {
 			camera_->ClearLockOn();
 		} else {
@@ -129,8 +321,10 @@ void GameScene::Update() {
 		booster_->ClearFaceTarget();
 	}
 
-	// ---- プレイヤー（WASD 移動 / Space ダッシュ） ----
-	player_->Update();
+	// ---- プレイヤー（WASD 移動 / Space ダッシュ）。タイトル・演出中は操作させない ----
+	if (!controlLocked) {
+		player_->Update();
+	}
 	ClampPlayerToStage();
 
 	// ブースター：出力はエネルギー配分、ダッシュ開始の瞬間にバースト
@@ -141,6 +335,13 @@ void GameScene::Update() {
 	playerRotate.y = booster_->GetYaw();
 	playerObject->SetRotation(playerRotate);
 	playerObject->Update();
+
+	// プレイヤー機の見た目（足元の位置と向き、出力配分で発光の強さを変える）
+	{
+		Math::Vector3 foot = playerObject->GetPosition();
+		foot.y -= kPlayerHalfHeight;
+		playerMech_.Update(dt, foot, playerRotate.y, player_->GetEnergyOutput()->GetEnergyData(), player_->GetMovement()->IsDashing());
+	}
 
 	// エネルギーデータ取得
 	const PlayerEnergyData& energyData = player_->GetEnergyOutput()->GetEnergyData();
@@ -169,10 +370,46 @@ void GameScene::Update() {
 	UpdateWarning(dt);
 
 	// ---- レティクル（カメラ更新後の行列で画面座標に直す） ----
-	// ゲージはプレイヤーのエネルギー配分（スライダー / ImGui）をそのまま表示する
+	UpdateReticle(dt, controlLocked);
+
+	terrain_->Update();
+	for (const auto& pillar : pillars_)
+	{
+		pillar->Update();
+	}
+
+	DrawStageCircle(stageRadius_, {0.6f, 0.6f, 0.6f, 1.0f});
+
+	TextManager::GetInstance()->UpdateAll();
+
+	// ---- ゲームループ（勝敗 → リザルト） ----
+	CheckGameEnd();
+	UpdateGameEnd(dt);
+}
+
+void GameScene::UpdateReticle(float dt, bool controlLocked) {
+	// ゲージはプレイヤーのエネルギー配分（スライダー / 1〜4 の長押し / ImGui）をそのまま表示する
 	const PlayerEnergyData& energy = player_->GetEnergyOutput()->GetEnergyData();
 	reticle_.SetOutputs({energy.fight, energy.beam, energy.shield, energy.booster});
-	if (camera_->IsLockedOn()) {
+	reticle_.SetHighlightMask(ToReticleMask(player_->GetEnergyOutput()->GetHeldMask()));
+
+	if (flow_ == Flow::Title) {
+		// タイトル：リングの位置・大きさ・濃さはタイトル側が決める（ImGui で変えたらすぐ反映）
+		reticle_.SetCenter(title_.GetRingCenter());
+		reticle_.SnapToCenter();
+		reticle_.SetDisplayScale(title_.GetRingScale());
+		reticle_.SetAlpha(title_.GetRingAlpha());
+	} else if (controlLocked) {
+		// 登場演出中は出さない（ボスに被るため）
+		hudAlpha_ = 0.0f;
+		reticle_.SetAlpha(0.0f);
+	} else {
+		// 操作を始めたらフェードイン
+		hudAlpha_ = hudFadeInSec_ > 0.0f ? (std::min)(hudAlpha_ + dt / hudFadeInSec_, 1.0f) : 1.0f;
+		reticle_.SetAlpha(hudAlpha_);
+	}
+
+	if (flow_ != Flow::Title && camera_->IsLockedOn()) {
 		Math::Vector3 aim = boss_->GetObject3d()->GetPosition();
 		aim.y += lockOnAimHeight_;
 		reticle_.SetLockOn(aim, *camera_->GetCamera());
@@ -180,11 +417,72 @@ void GameScene::Update() {
 		reticle_.ClearLockOn();
 	}
 	reticle_.Update(dt);
+}
 
-	terrain_->Update();
-	DrawStageCircle(stageRadius_, {0.6f, 0.6f, 0.6f, 1.0f});
+// =============================================================================
+//  ゲームループ
+// =============================================================================
+void GameScene::CheckGameEnd() {
+	if (isFinishing_ || !sLoopEnabled_) {
+		return;
+	}
+	// 敗北: 自機の HP が 0
+	if (player_->GetState() == PlayerState::Dead) {
+		FinishGame(ResultScene::Outcome::Lose);
+		return;
+	}
+	// 勝利: ボス撃破。ボスの HP（Ver2.0_Feature_BossHp）が入ったら、ここで
+	//   if (boss_->IsDefeated()) { FinishGame(ResultScene::Outcome::Win); }
+	// とする（または Initialize で boss_->SetDefeatCallback から FinishGame を呼ぶ）
+}
 
-	TextManager::GetInstance()->UpdateAll();
+void GameScene::FinishGame(ResultScene::Outcome outcome) {
+	if (isFinishing_) {
+		return;
+	}
+	isFinishing_ = true;
+	outcome_ = outcome;
+	finishTimer_ = 0.0f;
+	fadeStarted_ = false;
+}
+
+void GameScene::UpdateGameEnd(float dt) {
+	fadeScreen_->Update();
+	if (!isFinishing_) {
+		return;
+	}
+	finishTimer_ += dt;
+	if (!fadeStarted_ && finishTimer_ >= finishDelaySec_) {
+		fadeScreen_->FadeOut();
+		fadeStarted_ = true;
+	}
+	// 真っ黒になったら勝敗を渡してリザルトへ
+	if (fadeStarted_ && fadeScreen_->IsFadeOuting()) {
+		ResultScene::SetOutcome(outcome_);
+		SceneManager::GetInstance()->ChangeScene(RESULT);
+	}
+}
+
+void GameScene::LoadLoopSetting() {
+#ifdef USE_IMGUI
+	// シーンに入るたびに読み直さない（ImGui で切り替えた値を保つ）
+	if (sLoopSettingLoaded_) {
+		return;
+	}
+	sLoopSettingLoaded_ = true;
+	JsonManager::Json json;
+	if (JsonManager::Load(kGameLoopJsonPath, json, /*logIfMissing*/ false)) {
+		JsonManager::Read(json, "enabled", sLoopEnabled_);
+	}
+#else
+	sLoopEnabled_ = true; // 製品版（ImGui 無し）では必ずループする
+#endif
+}
+
+void GameScene::SaveLoopSetting() {
+	JsonManager::Json json;
+	json["enabled"] = sLoopEnabled_;
+	JsonManager::Save(kGameLoopJsonPath, json);
 }
 
 void GameScene::ClampPlayerToStage() {
@@ -230,19 +528,30 @@ void GameScene::UpdateWarning(float dt) {
 // =============================================================================
 void GameScene::Object3DDraw() {
 	terrain_->Draw();
+	for (const auto& pillar : pillars_)
+	{
+		pillar->Draw();
+	}
 	warningRenderer_.Draw(); // 地面に貼る警告範囲
 	boss_->Draw();
-	player_->Draw();
-	booster_->Draw();
+	if (playerMech_.IsLoaded()) {
+		playerMech_.Draw();
+	} else {
+		player_->Draw();
+		booster_->Draw(); // コーンのノズル（モデルには噴射口が付いているので、読めたときは描かない）
+	}
 	EquipmentManager::GetInstance()->Draw(); // シールド（プレイヤーを包むので後に描く）
 }
 
 void GameScene::SpriteDraw() {
+	// 配分リング（濃さはタイトル・登場演出に合わせて UpdateReticle で入れている）
 	reticle_.Draw();
 	TextManager::GetInstance()->DrawAll();
+	fadeScreen_->Draw(); // 一番手前
 }
 
 void GameScene::ParticleDraw() {
+	boss_->DrawEffects(); // ボスの攻撃のエフェクト（危険範囲・ビーム・弾など）
 	booster_->DrawParticles();
 }
 
@@ -253,14 +562,12 @@ void GameScene::ImGuiDraw() {
 #ifdef USE_IMGUI
 	camera_->DrawImGui();
 	TuboEngine::Editor::Inspect("terrain", terrain_.get());
-	// プレイヤ―オブジェクトのimgui
-	player_->GetPlayerObject()->DrawImGui("Player");
-	// プレイヤ―の各パラメータ制御
-	if (ImGui::Begin("PlayerParameter")) {
-		player_->DrawImGui();
+
+	player_->DrawImGui();
+	if (ImGui::Begin("Player Mech")) {
+		playerMech_.DrawImGui();
 	}
 	ImGui::End();
-
 	boss_->DrawImGui();
 
 	ImGui::Begin("Booster");
@@ -292,6 +599,62 @@ void GameScene::ImGuiDraw() {
 		ImGui::Text("Last damage : %.1f", lastDamage_);
 		if (player_->GetState() == PlayerState::Dead) {
 			ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "DEAD（Player ウィンドウの Reset HP で復帰）");
+		}
+
+		if (ImGui::CollapsingHeader("Light (太陽)")) {
+			bool changed = ImGui::DragFloat3("向き", &sunDirection_.x, 0.02f, -1.0f, 1.0f);
+			changed |= ImGui::DragFloat("強さ", &sunIntensity_, 0.01f, 0.0f, 5.0f);
+			changed |= ImGui::Checkbox("地面の照り返し", &terrainSpecular_);
+			if (changed) {
+				ApplyLight();
+			}
+			ImGui::TextDisabled("y を -1 に近づけるほど真上から。真上だと上から見たときに照り返しがボスに重なる");
+		}
+
+		if (ImGui::CollapsingHeader("Title (タイトル)", ImGuiTreeNodeFlags_DefaultOpen)) {
+			ImGui::Checkbox("シーン開始時にタイトルから", &sTitleEnabled_);
+			ImGui::BeginDisabled(intro_.IsPlaying());
+			if (ImGui::Button("タイトルからやり直す")) {
+				EnterTitle();
+			}
+			ImGui::EndDisabled();
+			ImGui::DragFloat("配分リングのフェードイン (s)", &hudFadeInSec_, 0.01f, 0.0f, 5.0f);
+			title_.DrawImGui();
+		}
+
+		if (ImGui::CollapsingHeader("Boss Intro (登場演出)", ImGuiTreeNodeFlags_DefaultOpen)) {
+			ImGui::Checkbox("シーン開始時に再生（タイトルを出さないとき）", &sIntroEnabled_);
+			if (ImGui::Button("最初から再生")) {
+				StartIntro();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("スキップ")) {
+				intro_.Skip();
+			}
+			ImGui::DragFloat("ボスが攻撃を始めるまで (s)", &bossStartDelaySec_, 0.05f, 0.0f, 10.0f);
+			if (waitingBossStart_) {
+				ImGui::Text("ボスの攻撃開始待ち");
+			}
+			intro_.DrawImGui();
+		}
+
+		if (ImGui::CollapsingHeader("Game Loop", ImGuiTreeNodeFlags_DefaultOpen)) {
+			// OFF にすると、HP 0 / ボス撃破でもリザルトへ進まずステージに残る（確認用。設定は保存される）
+			if (ImGui::Checkbox("Loop (勝敗が付いたらリザルトへ)", &sLoopEnabled_)) {
+				SaveLoopSetting();
+			}
+			if (!sLoopEnabled_) {
+				ImGui::SameLine();
+				ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.2f, 1.0f), "OFF: ステージに残る");
+			}
+			ImGui::DragFloat("Finish delay (s)", &finishDelaySec_, 0.05f, 0.0f, 10.0f);
+			// ループの ON/OFF に関係なく、今すぐ勝敗を付けてリザルトへ進む
+			if (ImGui::Button("Force Win")) { FinishGame(ResultScene::Outcome::Win); }
+			ImGui::SameLine();
+			if (ImGui::Button("Force Lose")) { FinishGame(ResultScene::Outcome::Lose); }
+			if (isFinishing_) {
+				ImGui::Text("%s → Result (%.1f s)", outcome_ == ResultScene::Outcome::Win ? "WIN" : "LOSE", finishTimer_);
+			}
 		}
 
 		if (ImGui::CollapsingHeader("Warning Test (Satou)", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -331,6 +694,9 @@ void GameScene::ImGuiDraw() {
 //  Finalize
 // =============================================================================
 void GameScene::Finalize() {
+	// 平行光源は全シーンで共有なので、エンジンの初期値（真下・強さ 1）へ戻しておく
+	terrain_->SetLightDirection({0.0f, -1.0f, 0.0f});
+	terrain_->SetLightIntensity(1.0f);
 	TextManager::GetInstance()->ClearAllTexts();
 	TextManager::GetInstance()->ClearAllSprites();
 	// EquipmentManager はシングルトンでシーンを越えて生存するため、退場時に片付ける

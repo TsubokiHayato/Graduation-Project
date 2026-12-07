@@ -3,6 +3,10 @@
 
 // =============================================================================
 //  BossAttackSweep（近接薙ぎ払い）
+//  エフェクト（DrawFx）：
+//    予兆 ：扇形の危険範囲が満ちていく（全方位爆撃と同じ見せ方）。腕に光が溜まる
+//    攻撃 ：腕の通った跡が光の帯で残る（機体モデルの腕と同じく、扇の右端 → 左端へ振る）。地面の扇が光る
+//    硬直 ：軌跡が消えていく
 //  予兆 ：腕を大きく振りかぶる。ボスは旋回速度の上限つきで自機の方へ向きを変え続ける
 //         ボス前方の扇形（＝実際の判定範囲）を赤く警告表示
 //  攻撃 ：向きを固定して腕を振り抜く。振っている間に扇形の中にいたら1回だけダメージ
@@ -20,6 +24,10 @@ public:
 		// --- 演出 ---
 		float swingTime = 0.3f;   // 腕を振り抜く時間（秒）。この間が判定の出ている時間
 		float windUpDeg = 40.0f;  // 振りかぶりで扇の端からさらに後ろへ引く角度（度）
+		// --- エフェクト ---
+		float trailHeight = 2.2f;    // 腕の軌跡（光の帯）の高さ
+		float trailInner = 2.0f;     // 軌跡の内側の半径
+		float trailFadeTime = 0.6f;  // 振り抜いてから軌跡が消えるまで（秒。硬直の頭）
 	};
 
 public:
@@ -27,6 +35,7 @@ public:
 
 	const char* GetName() const override { return "近接薙ぎ払い (Sweep)"; }
 	void DrawLines(const Boss& boss) const override;
+	void DrawFx(const Boss& boss, BossFxRenderer& fx) const override;
 
 	Params& GetParams() { return params_; }
 	bool GetLastHitResult() const { return lastHitResult_; }
