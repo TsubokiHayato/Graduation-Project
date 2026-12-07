@@ -217,6 +217,7 @@ void GameScene::EnterTitle() {
 	reticle_.SnapToCenter();
 	reticle_.SetDisplayScale(title_.GetRingScale());
 	reticle_.SetCrossVisible(false);
+	reticle_.SetRangedGaugeVisible(false); // 遠距離攻撃のゲージも出さない
 	reticle_.SetAlpha(0.0f);
 }
 
@@ -239,6 +240,7 @@ void GameScene::ResetReticleForBattle() {
 	reticle_.SnapToCenter();
 	reticle_.SetDisplayScale(1.0f);
 	reticle_.SetCrossVisible(true);
+	reticle_.SetRangedGaugeVisible(true);
 	reticle_.SetHighlightMask(0);
 	hudAlpha_ = 0.0f;
 	reticle_.SetAlpha(0.0f);
@@ -421,6 +423,18 @@ void GameScene::UpdateReticle(float dt, bool controlLocked) {
 	const PlayerEnergyData& energy = player_->GetEnergyOutput()->GetEnergyData();
 	reticle_.SetOutputs({energy.fight, energy.beam, energy.shield, energy.booster});
 	reticle_.SetHighlightMask(ToReticleMask(player_->GetEnergyOutput()->GetHeldMask()));
+	// 遠距離攻撃のゲージ（内側の円）：撃っている → 冷却中 → ためている → 撃てる の順に見る
+	if (const AttackRanged* ranged = EquipmentManager::GetInstance()->GetAttackRanged()) {
+		if (ranged->IsBeamActive()) {
+			reticle_.SetRangedGauge(Reticle::RangedState::Firing, ranged->GetBeamRemainRatio());
+		} else if (ranged->IsCoolingDown()) {
+			reticle_.SetRangedGauge(Reticle::RangedState::Cooldown, ranged->GetCooldownProgress());
+		} else if (ranged->IsCharging()) {
+			reticle_.SetRangedGauge(Reticle::RangedState::Charging, ranged->GetChargeRatio());
+		} else {
+			reticle_.SetRangedGauge(Reticle::RangedState::Ready, 1.0f);
+		}
+	}
 
 	if (flow_ == Flow::Title) {
 		// タイトル：リングの位置・大きさ・濃さはタイトル側が決める（ImGui で変えたらすぐ反映）

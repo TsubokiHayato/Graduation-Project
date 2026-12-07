@@ -283,6 +283,18 @@ void TutorialScene::UpdateCharacters(float dt) {
 
 	// ---- レティクル（出力の調整のステップで配分を確認できるように、ゲージも出す） ----
 	reticle_.SetOutputs({ energy.fight, energy.beam, energy.shield, energy.booster });
+	// 遠距離攻撃のゲージ（内側の円）：撃っている → 冷却中 → ためている → 撃てる の順に見る
+	if (const AttackRanged* ranged = EquipmentManager::GetInstance()->GetAttackRanged()) {
+		if (ranged->IsBeamActive()) {
+			reticle_.SetRangedGauge(Reticle::RangedState::Firing, ranged->GetBeamRemainRatio());
+		} else if (ranged->IsCoolingDown()) {
+			reticle_.SetRangedGauge(Reticle::RangedState::Cooldown, ranged->GetCooldownProgress());
+		} else if (ranged->IsCharging()) {
+			reticle_.SetRangedGauge(Reticle::RangedState::Charging, ranged->GetChargeRatio());
+		} else {
+			reticle_.SetRangedGauge(Reticle::RangedState::Ready, 1.0f);
+		}
+	}
 	if (camera_->IsLockedOn()) {
 		Math::Vector3 aim = boss_->GetObject3d()->GetPosition();
 		aim.y += lockOnAimHeight_;

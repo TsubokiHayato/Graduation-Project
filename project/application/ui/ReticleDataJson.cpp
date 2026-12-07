@@ -130,5 +130,14 @@ JsonManager::Json ReticleDataJson::ToRoundedJson(const ReticleData& data) {
     json["screenmargin"] = Round3(data.screenmargin);
     json["lockoncolor"] = round4(data.lockoncolor);
 
+    // =========================================
+    // 遠距離攻撃のゲージ
+    // =========================================
+    json["rangedthickness"] = Round3(data.rangedthickness);
+    json["rangedreadycolor"] = round4(data.rangedreadycolor);
+    json["rangedchargecolor"] = round4(data.rangedchargecolor);
+    json["rangedfullcolor"] = round4(data.rangedfullcolor);
+    json["rangedcooldowncolor"] = round4(data.rangedcooldowncolor);
+
     return json;
 }
