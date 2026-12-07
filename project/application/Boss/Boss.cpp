@@ -30,7 +30,7 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 	object_ = std::make_unique<Object3d>();
 	object_->Initialize("block/block.obj");
 	object_->SetCamera(camera);
-	object_->SetScale({1.0f, 1.0f, 1.0f});
+	object_->SetScale({ 1.0f, 1.0f, 1.0f });
 
 	// 機体モデル（三面図どおりの大きさ。原点は機体中心の真下の地面）
 	model_ = std::make_unique<MechModel>();
@@ -46,14 +46,14 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 	center_ = center;
 	height_ = 0.0f;
 	yaw_ = 0.0f;
-	color_ = {1.0f, 1.0f, 1.0f, 1.0f};
+	color_ = { 1.0f, 1.0f, 1.0f, 1.0f };
 
 	// 攻撃ステートの生成
 	omniBomb_ = std::make_unique<BossAttackOmniBomb>();
 	lockOnBeam_ = std::make_unique<BossAttackLockOnBeam>();
 	barrage_ = std::make_unique<BossAttackBarrage>();
 	sweep_ = std::make_unique<BossAttackSweep>();
-	attacks_ = {omniBomb_.get(), lockOnBeam_.get(), barrage_.get(), sweep_.get()};
+	attacks_ = { omniBomb_.get(), lockOnBeam_.get(), barrage_.get(), sweep_.get() };
 
 	// 攻撃のパラメータ：コードの値を初期値として覚えてから、保存したもの（Resources/BossAttack.json）を読む
 	for (BossAttackState* attack : attacks_) {
@@ -72,8 +72,34 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 
 
 	// HPゲージの生成・初期化
-	hpGauge_ = std::make_unique<BossHPGauge>();
-	hpGauge_->Initialize();
+	hpGauge_ = std::make_unique<HPGauge>();
+
+	HPGauge::Config config;
+
+	config.alignment =
+		HPGauge::Alignment::Right;
+
+	config.drainDirection =
+		HPGauge::DrainDirection::LeftToRight;
+
+	// テクスチャ
+	config.glassTexture =
+		"BossHP/Bar.png";
+
+	config.brokenGlassTexture =
+		"BossHP/BrokenBar.png";
+
+	config.hpTexture =
+		"BossHP/HP.png";
+
+	config.damageTrailTexture =
+		"BossHP/HPWhite.png";
+
+	// JSON保存先
+	config.jsonPath =
+		"Resources/BossHPGauge.json";
+
+	hpGauge_->Initialize(config);
 
 	// HP は満タンから
 	ResetHp();
@@ -95,11 +121,13 @@ void Boss::Update(float deltaTime) {
 
 			requestedAttack_ = nullptr;
 
-		} else if (autoAttack_) {
+		}
+		else if (autoAttack_) {
 
 			SelectNextAttack();
 
-		} else {
+		}
+		else {
 
 			// 自動で攻撃しないときは待機
 			currentAttack_ = nullptr;
@@ -144,7 +172,8 @@ void Boss::Draw() {
 
 		model_->Draw();
 
-	} else {
+	}
+	else {
 
 		object_->Draw();
 	}
@@ -180,7 +209,7 @@ void Boss::DrawEffects() {
 
 Math::Vector3 Boss::GetForward() const {
 
-	return {std::sin(yaw_), 0.0f, std::cos(yaw_)};
+	return { std::sin(yaw_), 0.0f, std::cos(yaw_) };
 }
 
 Math::Vector3 Boss::GetModelNodePosition(const std::string& node, const Math::Vector3& fallback) const {
@@ -192,9 +221,9 @@ Math::Vector3 Boss::GetModelNodePosition(const std::string& node, const Math::Ve
 
 	const Math::Vector3 forward = GetForward();
 
-	const Math::Vector3 right = {forward.z, 0.0f, -forward.x};
+	const Math::Vector3 right = { forward.z, 0.0f, -forward.x };
 
-	return {center_.x + right.x * fallback.x + forward.x * fallback.z, center_.y + height_ + fallback.y, center_.z + right.z * fallback.x + forward.z * fallback.z};
+	return { center_.x + right.x * fallback.x + forward.x * fallback.z, center_.y + height_ + fallback.y, center_.z + right.z * fallback.x + forward.z * fallback.z };
 }
 
 // =============================================================================
@@ -234,10 +263,10 @@ void Boss::UpdateModel(float deltaTime) {
 
 	if (attacking) {
 
-		const char* prefix = currentAttack_ == omniBomb_.get()     ? "Bomb"
-		                     : currentAttack_ == lockOnBeam_.get() ? "Beam"
-		                     : currentAttack_ == barrage_.get()    ? "Barrage"
-		                                                           : "Sweep";
+		const char* prefix = currentAttack_ == omniBomb_.get() ? "Bomb"
+			: currentAttack_ == lockOnBeam_.get() ? "Beam"
+			: currentAttack_ == barrage_.get() ? "Barrage"
+			: "Sweep";
 
 		const float stepDuration = currentAttack_->GetCurrentStepDuration();
 
@@ -325,14 +354,14 @@ void Boss::UpdateModel(float deltaTime) {
 
 	// 位置：攻撃中の上下はアニメーションに任せる（登場演出などで外から動かす高さだけ反映する）
 	// 被弾の揺れ・のけぞり（reactOffset_）も足す
-	model_->SetPosition({center_.x + reactOffset_.x, center_.y + (attacking ? 0.0f : height_) + reactOffset_.y, center_.z + reactOffset_.z});
+	model_->SetPosition({ center_.x + reactOffset_.x, center_.y + (attacking ? 0.0f : height_) + reactOffset_.y, center_.z + reactOffset_.z });
 
 	model_->SetYaw(yaw_);
 
 	// 色：攻撃ステートの色（警告色など）を少しだけ乗せる
 	const float k = modelTintStrength_;
 
-	Math::Vector4 tint = {1.0f + (color_.x - 1.0f) * k, 1.0f + (color_.y - 1.0f) * k, 1.0f + (color_.z - 1.0f) * k, 1.0f};
+	Math::Vector4 tint = { 1.0f + (color_.x - 1.0f) * k, 1.0f + (color_.y - 1.0f) * k, 1.0f + (color_.z - 1.0f) * k, 1.0f };
 
 	// 被弾：コアなら白く光る、装甲で弾いたら青白くきらめく
 	model_->SetTint(ApplyHitTint(tint));
@@ -398,7 +427,8 @@ void Boss::RequestAttack(AttackType type) {
 
 		requestedAttack_ = nullptr;
 
-	} else {
+	}
+	else {
 
 		// 攻撃中なら、今の攻撃が終わってから始める
 		requestedAttack_ = attack;
@@ -546,7 +576,7 @@ void Boss::StopAttack() {
 	// 攻撃中に変えた高さと色を元に戻す
 	height_ = 0.0f;
 
-	color_ = {1.0f, 1.0f, 1.0f, 1.0f};
+	color_ = { 1.0f, 1.0f, 1.0f, 1.0f };
 
 	ApplyObjectTransform();
 }
@@ -590,12 +620,12 @@ bool Boss::IsRecovering() const {
 // =============================================================================
 void Boss::SetFacingAngle(float angle) {
 
-	yaw_ = std::numbers::pi_v<float> * 0.5f - angle;
+	yaw_ = std::numbers::pi_v<float> *0.5f - angle;
 }
 
 float Boss::GetFacingAngle() const {
 
-	return std::numbers::pi_v<float> * 0.5f - yaw_;
+	return std::numbers::pi_v<float> *0.5f - yaw_;
 }
 
 void Boss::TurnTowardTarget(float deltaTime) {
@@ -622,9 +652,9 @@ void Boss::TurnTowardTarget(float deltaTime) {
 // =============================================================================
 void Boss::ApplyObjectTransform() {
 
-	object_->SetPosition({center_.x, center_.y + baseHeight_ + height_, center_.z});
+	object_->SetPosition({ center_.x, center_.y + baseHeight_ + height_, center_.z });
 
-	object_->SetRotation({0.0f, yaw_, 0.0f});
+	object_->SetRotation({ 0.0f, yaw_, 0.0f });
 
 	// 被弾の光（モデルが無いときの block）
 	object_->SetModelColor(ApplyHitTint(color_));
@@ -636,6 +666,9 @@ void Boss::ApplyObjectTransform() {
 void Boss::DrawImGui() {
 
 #ifdef USE_IMGUI
+
+	// HP関連の専用ウィンドウ
+	DrawImGuiHP();
 
 	object_->DrawImGui("3D Object : Boss");
 
@@ -663,7 +696,7 @@ void Boss::DrawImGui() {
 		return;
 	}
 
-	static const char* kStepNames[] = {"Telegraph (予兆)", "Attack (攻撃)", "Recovery (硬直)", "Finished"};
+	static const char* kStepNames[] = { "Telegraph (予兆)", "Attack (攻撃)", "Recovery (硬直)", "Finished" };
 
 	if (!currentAttack_) {
 
@@ -707,7 +740,7 @@ void Boss::DrawImGui() {
 
 
 	// デバッグ：出す攻撃を固定する
-	std::vector<const char*> items = {"Loop (順番)"};
+	std::vector<const char*> items = { "Loop (順番)" };
 
 	for (BossAttackState* attack : attacks_) {
 
@@ -726,18 +759,18 @@ void Boss::DrawImGui() {
 	// 仕様：爆撃の半径 ≥ ステージ半径（避けられない）
 	if (omniBomb_->GetParams().radius < stageRadius_) {
 
-		ImGui::TextColored({1.0f, 0.3f, 0.3f, 1.0f}, "全方位爆撃の半径がステージ半径(%.1f)未満です", stageRadius_);
+		ImGui::TextColored({ 1.0f, 0.3f, 0.3f, 1.0f }, "全方位爆撃の半径がステージ半径(%.1f)未満です", stageRadius_);
 	}
 
 	// 仕様：扇の半径 ＜ ステージ半径（離れれば避けられる）
 	if (sweep_->GetParams().radius >= stageRadius_) {
 
-		ImGui::TextColored({1.0f, 0.3f, 0.3f, 1.0f}, "薙ぎ払いの半径がステージ半径(%.1f)以上です", stageRadius_);
+		ImGui::TextColored({ 1.0f, 0.3f, 0.3f, 1.0f }, "薙ぎ払いの半径がステージ半径(%.1f)以上です", stageRadius_);
 	}
 
 	if (ImGui::CollapsingHeader("HP")) {
 
-		ImGui::ProgressBar(GetHpRatio(), {-1.0f, 0.0f});
+		ImGui::ProgressBar(GetHpRatio(), { -1.0f, 0.0f });
 
 		ImGui::Text("HP %.0f / %.0f%s", hp_, maxHp_, IsDefeated() ? "（撃破）" : "");
 
@@ -790,13 +823,13 @@ void Boss::DrawImGui() {
 		if (ImGui::Button("テスト：正面から当てる（弾く）")) {
 
 			const Math::Vector3 forward = GetForward();
-			const Math::Vector3 body = GetModelNodePosition("Body", {0.0f, 2.2f, 0.0f});
-			const Math::Vector3 from = {body.x + forward.x * 10.0f, body.y + 1.5f, body.z + forward.z * 10.0f};
-			const RayHit hit = RaycastHurt(from, {body.x, body.y + 1.5f, body.z});
+			const Math::Vector3 body = GetModelNodePosition("Body", { 0.0f, 2.2f, 0.0f });
+			const Math::Vector3 from = { body.x + forward.x * 10.0f, body.y + 1.5f, body.z + forward.z * 10.0f };
+			const RayHit hit = RaycastHurt(from, { body.x, body.y + 1.5f, body.z });
 
 			if (hit.IsHit()) {
 
-				ReceiveHit(0.0f, hit, {-forward.x, 0.0f, -forward.z});
+				ReceiveHit(0.0f, hit, { -forward.x, 0.0f, -forward.z });
 			}
 		}
 
@@ -805,8 +838,8 @@ void Boss::DrawImGui() {
 		if (ImGui::Button("テスト：コアに当てる")) {
 
 			const Math::Vector3 forward = GetForward();
-			const Math::Vector3 core = GetModelNodePosition("Core", {0.0f, 4.0f, -1.45f});
-			const Math::Vector3 from = {core.x - forward.x * 10.0f, core.y, core.z - forward.z * 10.0f};
+			const Math::Vector3 core = GetModelNodePosition("Core", { 0.0f, 4.0f, -1.45f });
+			const Math::Vector3 from = { core.x - forward.x * 10.0f, core.y, core.z - forward.z * 10.0f };
 			const RayHit hit = RaycastHurt(from, core);
 
 			if (hit.IsHit()) {
@@ -866,6 +899,180 @@ void Boss::DrawImGui() {
 #endif
 }
 
+void Boss::DrawImGuiHP()
+{
+
+#ifdef USE_IMGUI
+
+	if (ImGui::Begin("Boss HP")) {
+
+		// =========================
+		// HP情報
+		// =========================
+
+		ImGui::SeparatorText("Status");
+
+		ImGui::Text(
+			"HP : %.1f / %.1f",
+			hp_,
+			maxHp_
+		);
+
+		ImGui::ProgressBar(
+			GetHpRatio(),
+			{ -1.0f, 0.0f }
+		);
+
+		ImGui::Text(
+			"HP Ratio : %.1f%%",
+			GetHpRatio() * 100.0f
+		);
+
+		ImGui::Text(
+			"Defeated : %s",
+			IsDefeated() ? "True" : "False"
+		);
+
+		// =========================
+		// HP設定
+		// =========================
+
+		ImGui::SeparatorText("Parameters");
+
+		if (ImGui::DragFloat(
+			"Max HP",
+			&maxHp_,
+			10.0f,
+			1.0f,
+			100000.0f,
+			"%.1f",
+			ImGuiSliderFlags_AlwaysClamp
+		)) {
+			hp_ = std::clamp(
+				hp_, 0.0f, maxHp_
+			);
+
+			hpFloor_ = std::clamp(
+				hpFloor_, 0.0f, maxHp_
+			);
+		}
+
+		ImGui::SliderFloat(
+			"Current HP",
+			&hp_,
+			0.0f,
+			maxHp_,
+			"%.1f",
+			ImGuiSliderFlags_AlwaysClamp
+		);
+
+		ImGui::DragFloat(
+			"HP Floor",
+			&hpFloor_,
+			1.0f,
+			0.0f,
+			maxHp_,
+			"%.1f",
+			ImGuiSliderFlags_AlwaysClamp
+		);
+
+		// =========================
+		// ダメージテスト
+		// =========================
+
+		ImGui::SeparatorText("Damage Test");
+
+		ImGui::DragFloat(
+			"Test Damage",
+			&deTestDamage_,
+			1.0f,
+			0.0f,
+			100000.0f,
+			"%.1f",
+			ImGuiSliderFlags_AlwaysClamp
+		);
+
+		// ゲージ確認用のダメージ処理
+		const auto applyDamage = [this](float damage) {
+
+			if (damage <= 0.0f) {
+				return;
+			}
+
+			const float floorHp =
+				(std::min)(hpFloor_, hp_);
+
+			hp_ = (std::max)(
+				hp_ - damage,
+				floorHp
+				);
+
+			hp_ = std::clamp(
+				hp_, 0.0f, maxHp_
+			);
+			};
+
+		if (ImGui::Button("Apply Damage")) {
+			applyDamage(deTestDamage_);
+		}
+
+		ImGui::SameLine();
+
+		if (ImGui::Button("Reset HP")) {
+			ResetHp();
+		}
+
+		// =========================
+		// 割合ダメージ
+		// =========================
+
+		ImGui::SeparatorText("Ratio Damage");
+
+		if (ImGui::Button("1%")) {
+			applyDamage(maxHp_ * 0.01f);
+		}
+
+		ImGui::SameLine();
+
+		if (ImGui::Button("5%")) {
+			applyDamage(maxHp_ * 0.05f);
+		}
+
+		ImGui::SameLine();
+
+		if (ImGui::Button("10%")) {
+			applyDamage(maxHp_ * 0.10f);
+		}
+
+		ImGui::SameLine();
+
+		if (ImGui::Button("30%")) {
+			applyDamage(maxHp_ * 0.30f);
+		}
+
+		ImGui::SameLine();
+
+		if (ImGui::Button("100%")) {
+			applyDamage(maxHp_);
+		}
+
+		// =========================
+		// HPゲージの設定
+		// =========================
+
+		ImGui::SeparatorText("HP Gauge");
+
+		if (hpGauge_) {
+			hpGauge_->DrawImGui();
+		}
+	}
+
+	ImGui::End();
+
+#endif
+
+}
+
 // =============================================================================
 //  くらい判定（自機の攻撃が当たる形）
 //    胴体：Body ノードを通る縦のカプセル（太さ bodyRadius、Body から bodyBottom 〜 bodyTop）
@@ -874,111 +1081,111 @@ void Boss::DrawImGui() {
 // =============================================================================
 namespace {
 
-// 線分（start、向き dir（長さ 1）、長さ length）が球に入る距離。始点が中なら 0。当たらなければ false
-bool SegmentSphere(const Math::Vector3& start, const Math::Vector3& dir, float length, const Math::Vector3& center, float radius, float& outT) {
+	// 線分（start、向き dir（長さ 1）、長さ length）が球に入る距離。始点が中なら 0。当たらなければ false
+	bool SegmentSphere(const Math::Vector3& start, const Math::Vector3& dir, float length, const Math::Vector3& center, float radius, float& outT) {
 
-	const Math::Vector3 m = {start.x - center.x, start.y - center.y, start.z - center.z};
+		const Math::Vector3 m = { start.x - center.x, start.y - center.y, start.z - center.z };
 
-	const float c = m.x * m.x + m.y * m.y + m.z * m.z - radius * radius;
+		const float c = m.x * m.x + m.y * m.y + m.z * m.z - radius * radius;
 
-	if (c <= 0.0f) {
-
-		outT = 0.0f;
-		return true;
-	}
-
-	const float b = m.x * dir.x + m.y * dir.y + m.z * dir.z;
-
-	const float disc = b * b - c;
-
-	if (b > 0.0f || disc < 0.0f) {
-
-		return false;
-	}
-
-	const float t = -b - std::sqrt(disc);
-
-	if (t < 0.0f || t > length) {
-
-		return false;
-	}
-
-	outT = t;
-	return true;
-}
-
-// 線分が縦のカプセル（軸 x,z、y は bottom〜top、太さ radius）に入る距離
-bool SegmentCapsuleY(const Math::Vector3& start, const Math::Vector3& dir, float length, float axisX, float axisZ, float bottom, float top, float radius, float& outT) {
-
-	if (top < bottom) {
-
-		std::swap(top, bottom);
-	}
-
-	bool found = false;
-
-	float best = length;
-
-	// 始点が中
-	{
-		const float dx = start.x - axisX;
-		const float dz = start.z - axisZ;
-		const float y = std::clamp(start.y, bottom, top);
-		const float dy = start.y - y;
-
-		if (dx * dx + dy * dy + dz * dz <= radius * radius) {
+		if (c <= 0.0f) {
 
 			outT = 0.0f;
 			return true;
 		}
+
+		const float b = m.x * dir.x + m.y * dir.y + m.z * dir.z;
+
+		const float disc = b * b - c;
+
+		if (b > 0.0f || disc < 0.0f) {
+
+			return false;
+		}
+
+		const float t = -b - std::sqrt(disc);
+
+		if (t < 0.0f || t > length) {
+
+			return false;
+		}
+
+		outT = t;
+		return true;
 	}
 
-	// 円柱の側面
-	const float a = dir.x * dir.x + dir.z * dir.z;
+	// 線分が縦のカプセル（軸 x,z、y は bottom〜top、太さ radius）に入る距離
+	bool SegmentCapsuleY(const Math::Vector3& start, const Math::Vector3& dir, float length, float axisX, float axisZ, float bottom, float top, float radius, float& outT) {
 
-	if (a > 1e-6f) {
+		if (top < bottom) {
 
-		const float mx = start.x - axisX;
-		const float mz = start.z - axisZ;
-		const float b = mx * dir.x + mz * dir.z;
-		const float c = mx * mx + mz * mz - radius * radius;
-		const float disc = b * b - a * c;
+			std::swap(top, bottom);
+		}
 
-		if (disc >= 0.0f) {
+		bool found = false;
 
-			const float t = (-b - std::sqrt(disc)) / a;
-			const float y = start.y + dir.y * t;
+		float best = length;
 
-			if (t >= 0.0f && t <= best && y >= bottom && y <= top) {
+		// 始点が中
+		{
+			const float dx = start.x - axisX;
+			const float dz = start.z - axisZ;
+			const float y = std::clamp(start.y, bottom, top);
+			const float dy = start.y - y;
 
-				best = t;
-				found = true;
+			if (dx * dx + dy * dy + dz * dz <= radius * radius) {
+
+				outT = 0.0f;
+				return true;
 			}
 		}
+
+		// 円柱の側面
+		const float a = dir.x * dir.x + dir.z * dir.z;
+
+		if (a > 1e-6f) {
+
+			const float mx = start.x - axisX;
+			const float mz = start.z - axisZ;
+			const float b = mx * dir.x + mz * dir.z;
+			const float c = mx * mx + mz * mz - radius * radius;
+			const float disc = b * b - a * c;
+
+			if (disc >= 0.0f) {
+
+				const float t = (-b - std::sqrt(disc)) / a;
+				const float y = start.y + dir.y * t;
+
+				if (t >= 0.0f && t <= best && y >= bottom && y <= top) {
+
+					best = t;
+					found = true;
+				}
+			}
+		}
+
+		// 上下の半球
+		float t = 0.0f;
+
+		if (SegmentSphere(start, dir, length, { axisX, bottom, axisZ }, radius, t) && t <= best) {
+
+			best = t;
+			found = true;
+		}
+
+		if (SegmentSphere(start, dir, length, { axisX, top, axisZ }, radius, t) && t <= best) {
+
+			best = t;
+			found = true;
+		}
+
+		if (found) {
+
+			outT = best;
+		}
+
+		return found;
 	}
-
-	// 上下の半球
-	float t = 0.0f;
-
-	if (SegmentSphere(start, dir, length, {axisX, bottom, axisZ}, radius, t) && t <= best) {
-
-		best = t;
-		found = true;
-	}
-
-	if (SegmentSphere(start, dir, length, {axisX, top, axisZ}, radius, t) && t <= best) {
-
-		best = t;
-		found = true;
-	}
-
-	if (found) {
-
-		outT = best;
-	}
-
-	return found;
-}
 
 } // namespace
 
@@ -986,7 +1193,7 @@ Boss::RayHit Boss::RaycastHurt(const Math::Vector3& start, const Math::Vector3& 
 
 	RayHit result{};
 
-	Math::Vector3 dir = {end.x - start.x, end.y - start.y, end.z - start.z};
+	Math::Vector3 dir = { end.x - start.x, end.y - start.y, end.z - start.z };
 
 	const float length = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
 
@@ -995,14 +1202,14 @@ Boss::RayHit Boss::RaycastHurt(const Math::Vector3& start, const Math::Vector3& 
 		return result;
 	}
 
-	dir = {dir.x / length, dir.y / length, dir.z / length};
+	dir = { dir.x / length, dir.y / length, dir.z / length };
 
 	float best = length;
 
 	float t = 0.0f;
 
 	// 胴体
-	const Math::Vector3 body = GetModelNodePosition("Body", {0.0f, 2.2f, 0.0f});
+	const Math::Vector3 body = GetModelNodePosition("Body", { 0.0f, 2.2f, 0.0f });
 
 	if (SegmentCapsuleY(start, dir, length, body.x, body.z, body.y + hurt_.bodyBottom, body.y + hurt_.bodyTop, hurt_.bodyRadius, t) && t <= best) {
 
@@ -1011,7 +1218,7 @@ Boss::RayHit Boss::RaycastHurt(const Math::Vector3& start, const Math::Vector3& 
 	}
 
 	// コア（胴体と同じ距離ならコアを優先する）
-	const Math::Vector3 core = GetModelNodePosition("Core", {0.0f, 4.0f, -1.45f});
+	const Math::Vector3 core = GetModelNodePosition("Core", { 0.0f, 4.0f, -1.45f });
 
 	if (SegmentSphere(start, dir, length, core, hurt_.coreRadius, t) && t <= best + 0.05f) {
 
@@ -1022,26 +1229,27 @@ Boss::RayHit Boss::RaycastHurt(const Math::Vector3& start, const Math::Vector3& 
 	if (result.IsHit()) {
 
 		result.distance = best;
-		result.point = {start.x + dir.x * best, start.y + dir.y * best, start.z + dir.z * best};
+		result.point = { start.x + dir.x * best, start.y + dir.y * best, start.z + dir.z * best };
 
 		// 面の向き：胴体はカプセルの軸から、コアは球の中心から外へ
 		Math::Vector3 n{};
 
 		if (result.part == HurtPart::Core) {
 
-			n = {result.point.x - core.x, result.point.y - core.y, result.point.z - core.z};
+			n = { result.point.x - core.x, result.point.y - core.y, result.point.z - core.z };
 
-		} else {
+		}
+		else {
 
 			const float axisY = std::clamp(result.point.y, body.y + (std::min)(hurt_.bodyBottom, hurt_.bodyTop), body.y + (std::max)(hurt_.bodyBottom, hurt_.bodyTop));
 
-			n = {result.point.x - body.x, result.point.y - axisY, result.point.z - body.z};
+			n = { result.point.x - body.x, result.point.y - axisY, result.point.z - body.z };
 		}
 
 		const float nl = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
 
 		// 始点が中にあるときは、撃ってきた方を向ける
-		result.normal = nl > 1e-4f ? Math::Vector3{n.x / nl, n.y / nl, n.z / nl} : Math::Vector3{-dir.x, -dir.y, -dir.z};
+		result.normal = nl > 1e-4f ? Math::Vector3{ n.x / nl, n.y / nl, n.z / nl } : Math::Vector3{ -dir.x, -dir.y, -dir.z };
 	}
 
 	return result;
@@ -1065,7 +1273,8 @@ void Boss::ReceiveHit(float damage, const RayHit& hit, const Math::Vector3& dire
 
 		++deCoreHitCount_;
 
-	} else {
+	}
+	else {
 
 		++deDeflectCount_;
 	}
@@ -1088,7 +1297,7 @@ void Boss::ReceiveHit(float damage, const RayHit& hit, const Math::Vector3& dire
 
 		eyeTimer_ = react_.eyeTime;
 
-		impacts_.push_back({hit.point, 0.0f, false});
+		impacts_.push_back({ hit.point, 0.0f, false });
 
 		SpawnSparks(hit.point, Reflect(direction, hit.normal), react_.deflectSparkCount, react_.deflectSparkSpeed, false, react_.deflectSpread, 0.1f);
 
@@ -1098,11 +1307,11 @@ void Boss::ReceiveHit(float damage, const RayHit& hit, const Math::Vector3& dire
 	// ---- コア（効いた）----
 
 	// のけぞる向き（水平）
-	Math::Vector3 dir = {direction.x, 0.0f, direction.z};
+	Math::Vector3 dir = { direction.x, 0.0f, direction.z };
 
 	const float len = std::sqrt(dir.x * dir.x + dir.z * dir.z);
 
-	knockDir_ = len > 1e-5f ? Math::Vector3{dir.x / len, 0.0f, dir.z / len} : Math::Vector3{0.0f, 0.0f, 0.0f};
+	knockDir_ = len > 1e-5f ? Math::Vector3{ dir.x / len, 0.0f, dir.z / len } : Math::Vector3{ 0.0f, 0.0f, 0.0f };
 
 	flashTimer_ = react_.flashTime;
 
@@ -1115,12 +1324,12 @@ void Boss::ReceiveHit(float damage, const RayHit& hit, const Math::Vector3& dire
 		coreGlowTimer_ = react_.coreGlowTime;
 	}
 
-	impacts_.push_back({hit.point, 0.0f, core});
+	impacts_.push_back({ hit.point, 0.0f, core });
 
 	// 火花は撃ってきた方へはね返る
 	const int count = static_cast<int>(static_cast<float>(react_.sparkCount) * (core ? react_.coreScale : 1.0f));
 
-	SpawnSparks(hit.point, {-direction.x, -direction.y, -direction.z}, count, 1.3f, true, 0.9f, 0.5f);
+	SpawnSparks(hit.point, { -direction.x, -direction.y, -direction.z }, count, 1.3f, true, 0.9f, 0.5f);
 }
 
 void Boss::ResetHp() {
@@ -1148,23 +1357,23 @@ Math::Vector3 Boss::Reflect(const Math::Vector3& direction, const Math::Vector3&
 		return normal;
 	}
 
-	const Math::Vector3 d = {direction.x / len, direction.y / len, direction.z / len};
+	const Math::Vector3 d = { direction.x / len, direction.y / len, direction.z / len };
 
 	const float dn = d.x * normal.x + d.y * normal.y + d.z * normal.z;
 
-	Math::Vector3 r = {d.x - 2.0f * dn * normal.x, d.y - 2.0f * dn * normal.y, d.z - 2.0f * dn * normal.z};
+	Math::Vector3 r = { d.x - 2.0f * dn * normal.x, d.y - 2.0f * dn * normal.y, d.z - 2.0f * dn * normal.z };
 
 	// 面をかすめたときは、面から少し離れる向きへ
 	const float rn = r.x * normal.x + r.y * normal.y + r.z * normal.z;
 
 	if (rn < 0.2f) {
 
-		r = {r.x + normal.x * (0.2f - rn), r.y + normal.y * (0.2f - rn), r.z + normal.z * (0.2f - rn)};
+		r = { r.x + normal.x * (0.2f - rn), r.y + normal.y * (0.2f - rn), r.z + normal.z * (0.2f - rn) };
 	}
 
 	const float rl = std::sqrt(r.x * r.x + r.y * r.y + r.z * r.z);
 
-	return rl > 1e-5f ? Math::Vector3{r.x / rl, r.y / rl, r.z / rl} : normal;
+	return rl > 1e-5f ? Math::Vector3{ r.x / rl, r.y / rl, r.z / rl } : normal;
 }
 
 Math::Vector4 Boss::ApplyHitTint(const Math::Vector4& base) const {
@@ -1201,19 +1410,19 @@ void Boss::SpawnSparks(const Math::Vector3& point, const Math::Vector3& directio
 		randomState_ ^= randomState_ >> 17;
 		randomState_ ^= randomState_ << 5;
 		return static_cast<float>(randomState_ & 0xFFFFFF) / static_cast<float>(0xFFFFFF);
-	};
+		};
 
 	Math::Vector3 back = direction;
 
 	const float backLen = std::sqrt(back.x * back.x + back.y * back.y + back.z * back.z);
 
-	back = backLen > 1e-5f ? Math::Vector3{back.x / backLen, back.y / backLen, back.z / backLen} : Math::Vector3{0.0f, 1.0f, 0.0f};
+	back = backLen > 1e-5f ? Math::Vector3{ back.x / backLen, back.y / backLen, back.z / backLen } : Math::Vector3{ 0.0f, 1.0f, 0.0f };
 
 	for (int i = 0; i < count; ++i) {
 
 		// 飛ばす向き ＋ ばらつき ＋ 上向き
-		Math::Vector3 v = {back.x * 0.8f + (random01() * 2.0f - 1.0f) * spread, back.y * 0.8f + (random01() * 2.0f - 1.0f) * spread + upBias,
-		                   back.z * 0.8f + (random01() * 2.0f - 1.0f) * spread};
+		Math::Vector3 v = { back.x * 0.8f + (random01() * 2.0f - 1.0f) * spread, back.y * 0.8f + (random01() * 2.0f - 1.0f) * spread + upBias,
+						   back.z * 0.8f + (random01() * 2.0f - 1.0f) * spread };
 
 		const float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 
@@ -1221,7 +1430,7 @@ void Boss::SpawnSparks(const Math::Vector3& point, const Math::Vector3& directio
 
 		const float life = react_.sparkLife * (0.6f + 0.4f * random01());
 
-		sparks_.push_back({point, {v.x * speed, v.y * speed, v.z * speed}, life, life, core});
+		sparks_.push_back({ point,{ v.x * speed, v.y * speed, v.z * speed }, life, life, core });
 	}
 }
 
@@ -1238,7 +1447,7 @@ void Boss::UpdateHitReaction(float deltaTime) {
 	shakeTimer_ = (std::max)(0.0f, shakeTimer_ - deltaTime);
 
 	// 揺れ・のけぞり：当たった瞬間に攻撃の向きへ押されて、揺れながら戻る
-	reactOffset_ = {0.0f, 0.0f, 0.0f};
+	reactOffset_ = { 0.0f, 0.0f, 0.0f };
 
 	if (shakeTimer_ > 0.0f && react_.shakeTime > 0.0f) {
 
@@ -1253,7 +1462,7 @@ void Boss::UpdateHitReaction(float deltaTime) {
 		const float jitter = react_.shakeAmount * strength * s;
 
 		// 揺れは攻撃の向きと直角に（横揺れ）と、少し上下
-		const Math::Vector3 side = {knockDir_.z, 0.0f, -knockDir_.x};
+		const Math::Vector3 side = { knockDir_.z, 0.0f, -knockDir_.x };
 
 		reactOffset_.x = knockDir_.x * push + side.x * std::sin(phase) * jitter;
 		reactOffset_.y = std::sin(phase * 1.3f + 1.0f) * jitter * 0.5f;
@@ -1273,16 +1482,18 @@ void Boss::UpdateHitReaction(float deltaTime) {
 
 			if (contactPart_ == HurtPart::Core) {
 
-				SpawnSparks(contactPoint_, {0.0f, 1.0f, 0.0f}, count, 0.5f, true, 0.9f, 0.5f);
+				SpawnSparks(contactPoint_, { 0.0f, 1.0f, 0.0f }, count, 0.5f, true, 0.9f, 0.5f);
 
-			} else {
+			}
+			else {
 
 				// 胴体：弾かれて反射の向きへ散る
 				SpawnSparks(contactPoint_, contactReflect_, count, react_.deflectSparkSpeed * 0.7f, false, react_.deflectSpread, 0.1f);
 			}
 		}
 
-	} else {
+	}
+	else {
 
 		contactSparkAccum_ = 0.0f;
 	}
@@ -1313,15 +1524,15 @@ void Boss::UpdateHitReaction(float deltaTime) {
 
 		LineManager* lines = LineManager::GetInstance();
 
-		const Math::Vector3 body = GetModelNodePosition("Body", {0.0f, 2.2f, 0.0f});
+		const Math::Vector3 body = GetModelNodePosition("Body", { 0.0f, 2.2f, 0.0f });
 
-		const Math::Vector4 bodyColor = {1.0f, 0.8f, 0.2f, 1.0f};
+		const Math::Vector4 bodyColor = { 1.0f, 0.8f, 0.2f, 1.0f };
 
-		lines->DrawSphere({body.x, body.y + hurt_.bodyBottom, body.z}, hurt_.bodyRadius, bodyColor, 16);
+		lines->DrawSphere({ body.x, body.y + hurt_.bodyBottom, body.z }, hurt_.bodyRadius, bodyColor, 16);
 
-		lines->DrawSphere({body.x, body.y + hurt_.bodyTop, body.z}, hurt_.bodyRadius, bodyColor, 16);
+		lines->DrawSphere({ body.x, body.y + hurt_.bodyTop, body.z }, hurt_.bodyRadius, bodyColor, 16);
 
-		lines->DrawSphere(GetModelNodePosition("Core", {0.0f, 4.0f, -1.45f}), hurt_.coreRadius, {1.0f, 0.2f, 0.2f, 1.0f}, 16);
+		lines->DrawSphere(GetModelNodePosition("Core", { 0.0f, 4.0f, -1.45f }), hurt_.coreRadius, { 1.0f, 0.2f, 0.2f, 1.0f }, 16);
 	}
 }
 
@@ -1332,11 +1543,11 @@ void Boss::DrawHitFx() {
 
 		const float k = std::clamp(spark.life / (std::max)(spark.maxLife, 1e-5f), 0.0f, 1.0f);
 
-		const Math::Vector3 tail = {spark.position.x - spark.velocity.x * react_.sparkLength, spark.position.y - spark.velocity.y * react_.sparkLength,
-		                            spark.position.z - spark.velocity.z * react_.sparkLength};
+		const Math::Vector3 tail = { spark.position.x - spark.velocity.x * react_.sparkLength, spark.position.y - spark.velocity.y * react_.sparkLength,
+									spark.position.z - spark.velocity.z * react_.sparkLength };
 
 		// コア：赤みのある火花。弾いた：青白い火花
-		const Math::Vector4 color = spark.core ? Math::Vector4{1.0f, 0.45f, 0.3f, k} : Math::Vector4{0.75f, 0.9f, 1.0f, k};
+		const Math::Vector4 color = spark.core ? Math::Vector4{ 1.0f, 0.45f, 0.3f, k } : Math::Vector4{ 0.75f, 0.9f, 1.0f, k };
 
 		fx_->Beam(tail, spark.position, 0.07f * (0.5f + 0.5f * k), color);
 	}
@@ -1349,7 +1560,7 @@ void Boss::DrawHitFx() {
 		// 弾いたときは小さく、青白く
 		const float radius = react_.impactRadius * (impact.core ? react_.coreScale : 0.7f) * (0.4f + 0.6f * std::sqrt(k));
 
-		const Math::Vector4 color = impact.core ? Math::Vector4{1.0f, 0.4f, 0.3f, 1.0f - k} : Math::Vector4{0.7f, 0.9f, 1.0f, 1.0f - k};
+		const Math::Vector4 color = impact.core ? Math::Vector4{ 1.0f, 0.4f, 0.3f, 1.0f - k } : Math::Vector4{ 0.7f, 0.9f, 1.0f, 1.0f - k };
 
 		fx_->Orb(impact.position, radius, color);
 	}
@@ -1359,7 +1570,7 @@ void Boss::DrawHitFx() {
 
 		const float flicker = 0.8f + 0.2f * std::sin(fxTime_ * 47.0f) * std::sin(fxTime_ * 23.0f);
 
-		const Math::Vector4 color = contactPart_ == HurtPart::Core ? Math::Vector4{1.0f, 0.5f, 0.4f, 0.85f} : Math::Vector4{0.6f, 0.85f, 1.0f, 0.8f};
+		const Math::Vector4 color = contactPart_ == HurtPart::Core ? Math::Vector4{ 1.0f, 0.5f, 0.4f, 0.85f } : Math::Vector4{ 0.6f, 0.85f, 1.0f, 0.8f };
 
 		fx_->Orb(contactPoint_, react_.contactRadius * flicker, color);
 
@@ -1369,13 +1580,13 @@ void Boss::DrawHitFx() {
 			const Math::Vector3 r = contactReflect_;
 
 			// r に直角な 2 本の向き
-			Math::Vector3 a = std::abs(r.y) < 0.9f ? Math::Vector3{-r.z, 0.0f, r.x} : Math::Vector3{1.0f, 0.0f, 0.0f};
+			Math::Vector3 a = std::abs(r.y) < 0.9f ? Math::Vector3{ -r.z, 0.0f, r.x } : Math::Vector3{ 1.0f, 0.0f, 0.0f };
 
 			const float al = std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
 
-			a = {a.x / al, a.y / al, a.z / al};
+			a = { a.x / al, a.y / al, a.z / al };
 
-			const Math::Vector3 b = {r.y * a.z - r.z * a.y, r.z * a.x - r.x * a.z, r.x * a.y - r.y * a.x};
+			const Math::Vector3 b = { r.y * a.z - r.z * a.y, r.z * a.x - r.x * a.z, r.x * a.y - r.y * a.x };
 
 			for (int i = 0; i < react_.deflectStrands; ++i) {
 
@@ -1385,16 +1596,16 @@ void Boss::DrawHitFx() {
 
 				const float wobble = 0.35f + 0.15f * std::sin(fxTime_ * 17.0f + fi * 1.7f);
 
-				Math::Vector3 d = {r.x + (a.x * std::cos(angle) + b.x * std::sin(angle)) * wobble, r.y + (a.y * std::cos(angle) + b.y * std::sin(angle)) * wobble,
-				                   r.z + (a.z * std::cos(angle) + b.z * std::sin(angle)) * wobble};
+				Math::Vector3 d = { r.x + (a.x * std::cos(angle) + b.x * std::sin(angle)) * wobble, r.y + (a.y * std::cos(angle) + b.y * std::sin(angle)) * wobble,
+								   r.z + (a.z * std::cos(angle) + b.z * std::sin(angle)) * wobble };
 
 				const float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 
 				const float length = react_.deflectStrandLength * (0.6f + 0.4f * std::sin(fxTime_ * 29.0f + fi * 2.3f) * std::sin(fxTime_ * 13.0f + fi));
 
-				const Math::Vector3 tip = {contactPoint_.x + d.x / dl * length, contactPoint_.y + d.y / dl * length, contactPoint_.z + d.z / dl * length};
+				const Math::Vector3 tip = { contactPoint_.x + d.x / dl * length, contactPoint_.y + d.y / dl * length, contactPoint_.z + d.z / dl * length };
 
-				fx_->Beam(contactPoint_, tip, react_.deflectStrandWidth, {0.4f, 0.85f, 1.0f, 0.7f * flicker});
+				fx_->Beam(contactPoint_, tip, react_.deflectStrandWidth, { 0.4f, 0.85f, 1.0f, 0.7f * flicker });
 			}
 		}
 	}

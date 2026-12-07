@@ -160,6 +160,7 @@ void SatouScene::SpriteDraw() {
 	TextManager::GetInstance()->DrawAll();
 	// ボスHPゲージの描画
 	boss_->DrawUI();
+	player_->DrawUI();
 }
 
 void SatouScene::ParticleDraw() {}
@@ -203,6 +204,7 @@ void SatouScene::ImGuiDraw() {
 		player_->DrawImGui();
 	}
 	boss_->DrawImGui();
+	player_->DrawImGuiHPGauge();
 	//ImGui::Begin("BossHit Test");
 
 

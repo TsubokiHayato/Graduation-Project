@@ -19,10 +19,10 @@
       "duration": 0.25
     },
     "layout": {
-      "height": 40.0,
+      "height": 32.0,
       "marginTop": 25.0,
       "spacing": 0.0,
-      "width": 80.0
+      "width": 50.0
     }
   },
   "default": {

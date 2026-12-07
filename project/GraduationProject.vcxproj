@@ -144,7 +144,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="application\Player\PlayerMovement.cpp" />
     <ClCompile Include="BossHitDebugDraw.cpp" />
     <ClCompile Include="BossHitShapes.cpp" />
-    <ClCompile Include="BossHPGauge.cpp" />
+    <ClCompile Include="HPGauge.cpp" />
     <ClCompile Include="BossWarning.cpp" />
     <ClCompile Include="BossWarningRenderer.cpp" />
     <ClCompile Include="main.cpp" />
@@ -199,7 +199,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\Boss\Fx\BossFxRenderer.h" />
     <ClInclude Include="application\Player\PlayerMovement.h" />
     <ClInclude Include="application\Player\TransformJson.h" />
-    <ClInclude Include="BossHPGauge.h" />
+    <ClInclude Include="HPGauge.h" />
     <ClInclude Include="BossWarning.h" />
     <ClInclude Include="BossWarningRenderer.h" />
     <ClInclude Include="EngineCore\engine\Collider\BossHitDebugDraw.h" />

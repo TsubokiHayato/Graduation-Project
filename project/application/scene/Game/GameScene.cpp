@@ -711,9 +711,10 @@ void GameScene::Object3DDraw() {
 void GameScene::SpriteDraw() {
 	// 配分リング（濃さはタイトル・登場演出に合わせて UpdateReticle で入れている）
 	reticle_.Draw();
-	// ボスの HP ゲージ（チュートリアル・戦闘で HUD が出てから。タイトル・登場演出中は出さない）
+	// ボスとプレイヤーの HP ゲージ（チュートリアル・戦闘で HUD が出てから。タイトル・登場演出中は出さない）
 	if ((flow_ == Flow::Battle || flow_ == Flow::Tutorial) && hudAlpha_ > 0.0f) {
 		boss_->DrawUI();
+		player_->DrawUI();
 	}
 	TextManager::GetInstance()->DrawAll();
 	fadeScreen_->Draw(); // 一番手前
@@ -739,6 +740,7 @@ void GameScene::ImGuiDraw() {
 	}
 	ImGui::End();
 	boss_->DrawImGui();
+	player_->DrawImGuiHPGauge();
 
 	ImGui::Begin("Booster");
 	booster_->DrawImGui();

@@ -8,7 +8,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "BossHPGauge.h"
+#include "HPGauge.h"
 
 namespace TuboEngine {
 class Camera;
@@ -424,5 +424,11 @@ private:
 
 	// ---- UI ----
 	// ボスHPゲージ
-	std::unique_ptr<BossHPGauge> hpGauge_;
+	std::unique_ptr<HPGauge> hpGauge_;
+
+	// HPゲージのデバッグ
+	float deTestDamage_ = 100.0f;
+
+	// HP関連のImGui
+	void DrawImGuiHP();
 };

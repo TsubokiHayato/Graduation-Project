@@ -4,7 +4,7 @@
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
-
+#include "GameTime.h"
 using namespace TuboEngine;
 
 // =========================================
@@ -34,14 +34,65 @@ void Player::Initialize(TuboEngine::Camera* camera) {
     // HPクラスの生成、初期化
     hp_ = std::make_unique<PlayerHP>();
     hp_->Initialize(data_.hp);
+
+    // HPクラスの生成、初期化
+    hp_ = std::make_unique<PlayerHP>();
+    hp_->Initialize(data_.hp);
+
+    // =========================
+    // HPゲージの生成、初期化
+    // =========================
+
+    hpGauge_ = std::make_unique<HPGauge>();
+
+    HPGauge::Config config;
+
+    // 左上に配置
+    config.alignment =
+        HPGauge::Alignment::Left;
+
+    // 右側から左側へ減少
+    config.drainDirection =
+        HPGauge::DrainDirection::RightToLeft;
+
+    // テクスチャ
+    config.glassTexture =
+        "PlayerHP/Bar.png";
+
+    config.brokenGlassTexture =
+        "PlayerHP/BrokenBar.png";
+
+    config.hpTexture =
+        "PlayerHP/HP.png";
+
+    config.damageTrailTexture =
+        "PlayerHP/HPWhite.png";
+
+    // JSON保存先
+    config.jsonPath =
+        "Resources/PlayerHPGauge.json";
+
+    // 初期化
+    hpGauge_->Initialize(config);
 }
 
 // =========================================
 // Update
 // =========================================
 void Player::Update() {
+    const float dt = TuboEngine::Time::DeltaTime();
+
     // HPの更新処理
     hp_->Update();
+
+
+    // HPゲージの更新
+    if (hpGauge_) {
+        hpGauge_->Update(
+            hp_->GetHpRatio(),
+            dt
+        );
+    }
 
     // エネルギー配分の更新（スライダー接続中はスライダーの値を反映）
     energyoutput_->Update();
@@ -58,6 +109,13 @@ void Player::Update() {
 // =========================================
 void Player::Draw() {
     object_->Draw();
+}
+
+void Player::DrawUI()
+{
+    if (hpGauge_) {
+        hpGauge_->Draw();
+    }
 }
 
 // =========================================
@@ -128,5 +186,21 @@ void Player::DrawImGui() {
     ImGui::Separator();
     // 移動処理関連のImGui
     movement_->DrawImGui(energyoutput_->GetBoosterOutputRate());
+#endif
+}
+
+void Player::DrawImGuiHPGauge() {
+
+#ifdef USE_IMGUI
+
+    if (ImGui::Begin("Player HP Gauge")) {
+
+        if (hpGauge_) {
+            hpGauge_->DrawImGui();
+        }
+    }
+
+    ImGui::End();
+
 #endif
 }
