@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "BossHPGauge.h"
 
 namespace TuboEngine {
 class Camera;
@@ -53,6 +54,9 @@ public:
 
 	//オブジェクトの描画
 	void Draw();
+
+	// UIの描画
+	void DrawUI();
 
 	// 攻撃のエフェクト（危険範囲・ビーム・弾など）の描画。3D オブジェクトの後に呼ぶ（シーンの ParticleDraw で）
 	void DrawEffects();
@@ -248,4 +252,9 @@ private:
 	std::unique_ptr<BossFxRenderer> fx_;
 	bool deDrawFx_ = true;
 	float fxTime_ = 0.0f; // エフェクトの点滅・流れ用の時間
+
+
+	// ---- UI ----
+	// ボスHPゲージ
+	std::unique_ptr<BossHPGauge> hpGauge_;
 };

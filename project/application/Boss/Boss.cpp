@@ -60,6 +60,11 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 		SelectNextAttack();
 	}
 	ApplyObjectTransform();
+
+
+	// HPゲージの生成・初期化
+	hpGauge_ = std::make_unique<BossHPGauge>();
+	hpGauge_->Initialize();
 }
 
 // =============================================================================
@@ -109,6 +114,12 @@ void Boss::Update(float deltaTime) {
 	//オブジェクトの更新
 	object_->Update();
 
+
+	// HPゲージの更新
+	if (hpGauge_) {
+		//hpGauge_->Update(GetHpRatio(), deltaTime);
+	}
+
 	UpdateModel(dt);
 }
 
@@ -121,6 +132,13 @@ void Boss::Draw() {
 	} else {
 
 		object_->Draw();
+	}
+}
+
+void Boss::DrawUI()
+{
+	if (hpGauge_) {
+		hpGauge_->Draw();
 	}
 }
 
