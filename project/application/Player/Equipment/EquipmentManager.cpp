@@ -57,7 +57,7 @@ void EquipmentManager::Update(const PlayerEnergyData& energyData, const TuboEngi
     // シールド更新
     shield_.Update(transform.translate);
     // 近距離攻撃更新
-    attackmelee_.Update(transform.translate);
+    attackmelee_.Update(transform);
     // 遠距離攻撃更新
     attackranged_.Update(transform);
 }
