@@ -247,7 +247,12 @@ void TutorialScene::UpdateCharacters(float dt) {
 			ranged->ClearMuzzle();
 		}
 	}
-	EquipmentManager::GetInstance()->Update(energy, playerObject->GetTransform());
+	// 装備はプレイヤーの Transform に追従させる（GameScene と同じ組み立て方）
+	TuboEngine::Transform playerTransform{};
+	playerTransform.translate = playerObject->GetPosition();
+	playerTransform.rotate = playerObject->GetRotation();
+	playerTransform.scale = playerObject->GetScale();
+	EquipmentManager::GetInstance()->Update(energy, playerTransform);
 
 	// ---- ボス ----
 	Math::Vector3 playerFoot = playerObject->GetPosition();

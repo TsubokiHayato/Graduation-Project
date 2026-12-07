@@ -113,31 +113,53 @@ bool PlayerEnergyOutput::IsSliderControlled() const {
 }
 
 // =============================================================================
-//  スライダー → エネルギー配分
-//  スライダー 0:Shield / 1:Fight / 2:Beam / 3:Booster
-//  1本だけ最大 → その項目に全エネルギー。全部最大 → 4等分。
-//  合計が上限に届かない分は「未使用エネルギー」として残る。
+//  スライダー → エネルギー配分（企画書：合計は常に 100%、スライダーの比率で配分）
+//  マイコンが送る本数で割り当てが変わる
+//    3本（A0, A2, A6）: 0:シールド 1:遠距離攻撃 2:ブースター（近距離は 0%）
+//    4本（A0〜A2, A6）: 0:シールド 1:近距離攻撃 2:遠距離攻撃 3:ブースター
+//  1本だけ上げる → その部位に 100%。全部同じ高さ → 均等。全部 0 → 均等。
 // =============================================================================
 void PlayerEnergyOutput::ApplySliderInput() {
     TuboEngine::SliderInput* slider = TuboEngine::SliderInput::GetInstance();
 
+    // 並びは energyData_ と同じ 0:シールド 1:近距離 2:遠距離 3:ブースター
     float rate[4] = {};
+    bool active[4] = {true, true, true, true};
+    if (slider->GetAxisCount() >= 4) {
+        for (int i = 0; i < 4; ++i) {
+            rate[i] = slider->Get(i);
+        }
+    } else {
+        rate[0] = slider->Get(0); // A0
+        rate[2] = slider->Get(1); // A2
+        rate[3] = slider->Get(2); // A6
+        active[1] = false;        // 近距離のスライダーが無い
+    }
+    if (!kMeleeEnabled) {
+        active[1] = false; // 近距離を止めている間は使わない
+    }
+
     float sum = 0.0f;
+    int activeCount = 0;
     for (int i = 0; i < 4; ++i) {
-        rate[i] = slider->Get(i); // 0.0〜1.0
-        if (i == 1 && !kMeleeEnabled) {
-            rate[i] = 0.0f; // 近距離を止めている間は 1 本目のスライダーを使わない
+        if (!active[i]) {
+            rate[i] = 0.0f;
+            continue;
         }
         sum += rate[i];
+        ++activeCount;
     }
-    // 合計が 1 を超えたら比率を保ったまま 1 に収める
-    const float scale = (sum > 1.0f) ? 1.0f / sum : 1.0f;
 
     const float maxEnergy = energyData_.maxenergy;
-    energyData_.shield = maxEnergy * rate[0] * scale;
-    energyData_.fight = maxEnergy * rate[1] * scale;
-    energyData_.beam = maxEnergy * rate[2] * scale;
-    energyData_.booster = maxEnergy * rate[3] * scale;
+    float* outputs[4] = {&energyData_.shield, &energyData_.fight, &energyData_.beam, &energyData_.booster};
+    for (int i = 0; i < 4; ++i) {
+        float share = 0.0f;
+        if (active[i]) {
+            // 全部 0 のときは使える部位で均等に分ける
+            share = (sum > 0.0001f) ? rate[i] / sum : 1.0f / static_cast<float>(activeCount);
+        }
+        *outputs[i] = maxEnergy * share;
+    }
 }
 
 // =============================================================================
@@ -207,7 +229,7 @@ void PlayerEnergyOutput::DrawImGui() {
         // スライダー（マイコン）操作
         // =========================================
         ImGui::Separator();
-        ImGui::Checkbox("スライダー入力を使用する（0：シールド 1：近距離攻撃 2：遠距離攻撃 3：ブースター）", &useSlider_);
+        ImGui::Checkbox("スライダー入力を使用する（3本：A0 シールド / A2 遠距離 / A6 ブースター）", &useSlider_);
         if (useSlider_) {
             if (TuboEngine::SliderInput::GetInstance()->IsConnected()) {
                 ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "スライダー：接続中（手動入力は無効）");
