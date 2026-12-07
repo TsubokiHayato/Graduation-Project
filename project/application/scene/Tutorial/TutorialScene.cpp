@@ -130,6 +130,8 @@ void TutorialScene::Initialize() {
 	boss_->SetStageRadius(stageRadius_);
 	boss_->SetSpeedScale(kTutorialBossSpeed);
 	boss_->SetHitCallback([this](float damage) { OnBossHit(damage); });
+	// チュートリアルではボスは倒れない（HP は 1 より下げない）
+	boss_->SetHpFloor(1.0f);
 
 	// ---- レティクル（出力配分のゲージ付き） ----
 	TuboEngine::WinApp* winApp = TuboEngine::WinApp::GetInstance();
@@ -494,6 +496,8 @@ void TutorialScene::Object3DDraw() {
 
 void TutorialScene::SpriteDraw() {
 	reticle_.Draw();
+	// ボスの HP ゲージ（コアに当てると減る。チュートリアルでは 1 より下がらない）
+	boss_->DrawUI();
 	TextManager::GetInstance()->DrawAll();
 	fadeScreen_->Draw(); // 一番手前
 }
