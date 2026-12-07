@@ -1,5 +1,6 @@
 #include "GameTitle.h"
 #include "../../Boss/Boss.h"
+#include "../../Player/MeleeFeature.h"
 #include "Input.h"
 #include "TextManager.h"
 #include "TextObject.h"
@@ -187,7 +188,9 @@ void GameTitle::UpdateText(uint32_t heldPartMask) {
 	apply(kAllocHint, ring * press);
 	for (int i = 0; i < 4; ++i) {
 		const bool held = (heldPartMask & (1u << i)) != 0;
-		apply(static_cast<TextId>(kKey1 + i), ring * press * (held ? 1.0f : kKeyDimAlpha), {0.0f, 0.0f}, held ? kKeyHeldScale : 1.0f);
+		// 近距離攻撃を止めている間は「2 近距離」を出さない（MeleeFeature.h）
+		const float shown = (i == 1 && !kMeleeEnabled) ? 0.0f : 1.0f;
+		apply(static_cast<TextId>(kKey1 + i), shown * ring * press * (held ? 1.0f : kKeyDimAlpha), {0.0f, 0.0f}, held ? kKeyHeldScale : 1.0f);
 	}
 
 	// 終了の案内：長押し中は濃く、赤に近づく
