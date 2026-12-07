@@ -14,6 +14,7 @@
 #include "../Result/ResultScene.h"
 #include "FadeScreen.h"
 #include "BossIntro.h"
+#include "GameTitle.h"
 #include <memory>
 
 // =============================================================================
@@ -25,10 +26,14 @@
 //   - Miyamoto : 地形（terrain）とステージの円形の移動範囲
 //   - Satou    : 攻撃予兆（Warning / WarningRenderer）。現状はボス攻撃と未接続のため ImGui から発動
 //
-//  ボスの登場演出（BossIntro）: シーン開始時に再生。演出中は自機の操作とボスの攻撃を止め、
-//  終わってから少し待ってボスが攻撃を始める。ImGui の「Game」ウィンドウで再生の ON/OFF・再生し直しができる。
+//  流れ（タイトル画面 絵コンテ v0.2）: タイトル（GameTitle）→ 登場演出（BossIntro）→ 戦闘 → ResultScene → このシーンのタイトル
+//   - タイトル  : 停止中のボスの周りをカメラが回る。自機は動かせないが、1〜4 の長押しで配分を試せる。
+//                 Enter / Space / A / START で決定 → カメラが真上へ上がって、そのまま登場演出の C2 へ
+//   - 登場演出  : 演出中は自機の操作とボスの攻撃を止め、終わってから少し待ってボスが攻撃を始める
+//   - 配分リング: 決定でフェードアウトし、演出中は出さない。操作を始めたらフェードインする
+//  ImGui の「Game」ウィンドウでタイトル・演出の ON/OFF・やり直しができる。
 //
-//  ゲームループ: 自機の HP が 0 → 敗北 / ボス撃破 → 勝利 で ResultScene へ進み、そこからタイトルへ戻る。
+//  ゲームループ: 自機の HP が 0 → 敗北 / ボス撃破 → 勝利 で ResultScene へ進み、そこからこのシーン（タイトル）へ戻る。
 //  確認用に ImGui の「Game」ウィンドウでループを OFF にでき、OFF の間は勝敗が付いてもステージに残る
 //  （設定は Resources/GameLoop.json に保存。ImGui の無い Release ビルドでは常に ON）。
 // =============================================================================
@@ -50,8 +55,16 @@ private:
 	void OnBossHit(float damage);
 	// 予兆のテスト（Satou）。ボス中心から自機へ向けた形状で発動し、判定が出た瞬間に当たっていればダメージ
 	void UpdateWarning(float dt);
+	// タイトル画面を始める（ボスの攻撃を止め、配分リングをタイトルの位置へ）
+	void EnterTitle();
+	// タイトルで決定してから、カメラを引き継いで登場演出を始める
+	void StartIntroFromTitle();
 	// ボスの登場演出を最初から再生する（ボスの攻撃は演出が終わるまで止める）
 	void StartIntro();
+	// 配分リングを戦闘中の位置・大きさに戻す（濃さは 0 から、操作開始でフェードイン）
+	void ResetReticleForBattle();
+	// 配分リングの位置・濃さ・強調を入れて更新する（カメラ更新後）
+	void UpdateReticle(float dt, bool controlLocked);
 	// 演出が終わってから、少し待ってボスの攻撃を始める
 	void UpdateBossStart(float dt);
 	// 平行光源（太陽）と地面の反射の設定を反映する。平行光源は全 Object3d で共有なので、退場時に元へ戻す
@@ -83,6 +96,14 @@ private:
 	// ---- ボス（Nagai） ----
 	std::unique_ptr<Boss> boss_;
 
+	// ---- 流れ ----
+	enum class Flow { Title, Intro, Battle };
+	Flow flow_ = Flow::Battle;
+
+	// ---- タイトル（このシーンの中のタイトル画面）----
+	GameTitle title_;
+	static inline bool sTitleEnabled_ = true; // false: シーン開始時にタイトルを出さない（確認用）
+
 	// ---- ボスの登場演出 ----
 	BossIntro intro_;
 	static inline bool sIntroEnabled_ = true; // false: シーン開始時に演出を再生しない（確認用）
@@ -109,6 +130,9 @@ private:
 	// ---- レティクル（Tsuboki）。出力配分ゲージ付き、ロックオン中はボスへ寄る ----
 	Reticle reticle_;
 	float lockOnAimHeight_ = 0.0f; // ロックオン時に狙う高さ（ボスの中心からの距離）
+	TuboEngine::Math::Vector2 reticleHome_ = {640.0f, 360.0f}; // 戦闘中の中心（Reticle.json の Center）
+	float hudAlpha_ = 1.0f;        // 戦闘中の配分リングの濃さ（演出中は 0、操作開始でフェードイン）
+	float hudFadeInSec_ = 0.5f;    // 配分リングのフェードイン（秒）
 
 	// ---- ステージ・調整値 ----
 	float stageRadius_ = 20.0f;   // ボスの攻撃範囲 / プレイヤーの移動範囲（半径）

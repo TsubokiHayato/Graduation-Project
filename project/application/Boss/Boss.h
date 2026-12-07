@@ -16,6 +16,7 @@ class BossAttackLockOnBeam;
 class BossAttackBarrage;
 class BossAttackSweep;
 class MechModel;
+class BossFxRenderer;
 
 // =============================================================================
 //  Boss
@@ -26,7 +27,7 @@ class MechModel;
 //  各攻撃の動き（予兆 → 攻撃 → 硬直）は BossAttackState の派生クラスに分けている。
 //
 //  実装済みの攻撃： 全方位爆撃（BossAttackOmniBomb）、ロックオンビーム（BossAttackLockOnBeam）、
-//                   弾幕射撃（BossAttackBarrage）、近接薙ぎ払い（BossAttackSweep）
+//                   二重弾幕（BossAttackBarrage）、近接薙ぎ払い（BossAttackSweep）
 // =============================================================================
 class Boss {
 
@@ -53,6 +54,9 @@ public:
 	//オブジェクトの描画
 	void Draw();
 
+	// 攻撃のエフェクト（危険範囲・ビーム・弾など）の描画。3D オブジェクトの後に呼ぶ（シーンの ParticleDraw で）
+	void DrawEffects();
+
 	//行動サイクルの表示、各ステートのパラメータ調節
 	void DrawImGui();
 
@@ -72,6 +76,7 @@ public:
 
 	// チュートリアル時の速度倍率（1 未満でゆっくり）
 	void SetSpeedScale(float scale) { speedScale_ = scale; }
+	float GetSpeedScale() const { return speedScale_; }
 
 	// ---- 外からの行動の指示（チュートリアルなど） ----
 
@@ -90,6 +95,9 @@ public:
 
 	// 硬直中か（攻撃のあとの隙）
 	bool IsRecovering() const;
+
+	// 自機の遠距離攻撃の倍率（二重弾幕の攻撃中は 1.5 倍。企画書 3-4）
+	float GetFarAttackBonus() const;
 
 	// ---- 機体モデルを外から動かす（登場演出など。攻撃していない間だけ効く） ----
 
@@ -139,6 +147,12 @@ public:
 
 	float GetYaw() const { return yaw_; }
 
+	// 機体モデルの部位（ノード）のワールド位置。モデルが無いときは、ボスの向きを基準にした fallback（右, 上, 前）の位置
+	TuboEngine::Math::Vector3 GetModelNodePosition(const std::string& node, const TuboEngine::Math::Vector3& fallback) const;
+
+	// ボスの前方向（XZ、長さ 1）
+	TuboEngine::Math::Vector3 GetForward() const;
+
 	TuboEngine::Object3d* GetObject3d() const { return object_.get(); }
 
 private:
@@ -167,6 +181,7 @@ private:
 	std::unique_ptr<MechModel> model_;
 	float modelTintStrength_ = 0.6f; // 攻撃ステートの色（警告色など）をモデルにどれだけ乗せるか
 	float modelBlendTime_ = 0.15f;   // アニメーションを切り替えるときに混ぜる時間（秒）
+	float modelAttackGlow_ = 1.5f;   // 予兆で目・排気口をどれだけ明るくするか（予兆の終わりで 1 + この値倍）
 
 	// SetModelOverride（空なら Idle）
 	std::string modelOverrideClip_;
@@ -227,5 +242,10 @@ private:
 
 	bool dePaused_ = false;
 
-	bool deDrawLines_ = true;
+	bool deDrawLines_ = false; // 判定の範囲をラインで出す（デバッグ用）
+
+	// 攻撃のエフェクト
+	std::unique_ptr<BossFxRenderer> fx_;
+	bool deDrawFx_ = true;
+	float fxTime_ = 0.0f; // エフェクトの点滅・流れ用の時間
 };

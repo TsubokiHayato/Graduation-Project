@@ -133,8 +133,10 @@ void Reticle::Update(float deltaTime) {
 	PlaceArc(innerRadius_, 0.0f, 2.0f * kPi, innerThickness_, baseColor_);
 
 	// 中心の「＋」
-	PlaceBar(drawCenter_, 0.0f, crossSize_, crossThickness_, baseColor_);
-	PlaceBar(drawCenter_, kPi * 0.5f, crossSize_, crossThickness_, baseColor_);
+	if (crossVisible_) {
+		PlaceBar(drawCenter_, 0.0f, crossSize_, crossThickness_, baseColor_);
+		PlaceBar(drawCenter_, kPi * 0.5f, crossSize_, crossThickness_, baseColor_);
+	}
 
 	// 100% 分の土台の輪（割り振っていないエネルギーはこの色のまま見える）
 	PlaceArc(gaugeRadius_, 0.0f, 2.0f * kPi, gaugeThickness_, trackColor_);
@@ -153,7 +155,8 @@ void Reticle::Update(float deltaTime) {
 		for (int i = 0; i < kPartCount; ++i) {
 			if (displayed_[i] < kMinVisiblePercent) { continue; }
 			float sweep = available * (displayed_[i] / (std::max)(total, 100.0f));
-			PlaceArc(gaugeRadius_, angle, sweep, gaugeThickness_, colors_[i]);
+			const float thickness = (highlightMask_ & (1u << i)) ? gaugeThickness_ * highlightThickness_ : gaugeThickness_;
+			PlaceArc(gaugeRadius_, angle, sweep, thickness, colors_[i]);
 			PlaceArrowHead(gaugeRadius_, angle + sweep, colors_[i]);
 			angle += sweep + gap;
 		}
@@ -166,6 +169,9 @@ void Reticle::Update(float deltaTime) {
 
 	// 縁取りを先に全部置き、その上に本体を置く（縁取りが隣の本体に重ならない）
 	used_ = 0;
+	if (alpha_ <= 0.0f) {
+		return; // 見えないので置かない
+	}
 	if (outlineWidth_ > 0.0f) {
 		for (const Bar& bar : bars_) {
 			Vector4 color = outlineColor_;
@@ -183,6 +189,9 @@ void Reticle::Update(float deltaTime) {
 }
 
 void Reticle::Draw() {
+	if (alpha_ <= 0.0f) {
+		return;
+	}
 	for (size_t i = 0; i < used_; ++i) {
 		pool_[i]->Draw();
 	}
@@ -208,10 +217,13 @@ void Reticle::AcquireSprite(Vector2 mid, float angle, Vector2 size, const Vector
 		pool_.push_back(std::move(sprite));
 	}
 	TuboEngine::Sprite* sprite = pool_[used_++].get();
-	sprite->SetPosition(mid);
+	// 見せ方の倍率（描く中心を基準に拡大）と全体の濃さ
+	sprite->SetPosition({drawCenter_.x + (mid.x - drawCenter_.x) * displayScale_, drawCenter_.y + (mid.y - drawCenter_.y) * displayScale_});
 	sprite->SetRotation(angle);
-	sprite->SetSize(size);
-	sprite->SetColor(color);
+	sprite->SetSize({size.x * displayScale_, size.y * displayScale_});
+	Vector4 c = color;
+	c.w *= alpha_;
+	sprite->SetColor(c);
 }
 
 void Reticle::PlaceArc(float radius, float startAngle, float sweep, float thickness, const Vector4& color) {

@@ -6,6 +6,7 @@
 #include "BossAttackSweep.h"
 #include "Camera.h"
 #include "Mech/MechModel.h"
+#include "Fx/BossFxRenderer.h"
 #include <string>
 #include <algorithm>
 #include <cmath>
@@ -34,6 +35,11 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 	if (!model_->Initialize("mech_boss", camera)) {
 		model_.reset();
 	}
+
+	// 攻撃のエフェクト
+	fx_ = std::make_unique<BossFxRenderer>();
+	fx_->Initialize(camera);
+	fxTime_ = 0.0f;
 
 	center_ = center;
 	height_ = 0.0f;
@@ -95,6 +101,8 @@ void Boss::Update(float deltaTime) {
 		currentAttack_->DrawLines(*this);
 	}
 
+	fxTime_ += dt;
+
 	//移動、色の適用
 	ApplyObjectTransform();
 
@@ -114,6 +122,43 @@ void Boss::Draw() {
 
 		object_->Draw();
 	}
+}
+
+void Boss::DrawEffects() {
+
+	if (!fx_) {
+
+		return;
+	}
+
+	// 形はカメラの更新が済んだ描画の直前に積む（光の玉や帯をカメラへ向けるため）
+	fx_->Begin();
+
+	if (deDrawFx_ && currentAttack_ && !currentAttack_->IsFinished()) {
+
+		currentAttack_->DrawFx(*this, *fx_);
+	}
+
+	fx_->Draw();
+}
+
+Math::Vector3 Boss::GetForward() const {
+
+	return {std::sin(yaw_), 0.0f, std::cos(yaw_)};
+}
+
+Math::Vector3 Boss::GetModelNodePosition(const std::string& node, const Math::Vector3& fallback) const {
+
+	if (model_) {
+
+		return model_->GetNodeWorldPosition(node);
+	}
+
+	const Math::Vector3 forward = GetForward();
+
+	const Math::Vector3 right = {forward.z, 0.0f, -forward.x};
+
+	return {center_.x + right.x * fallback.x + forward.x * fallback.z, center_.y + height_ + fallback.y, center_.z + right.z * fallback.x + forward.z * fallback.z};
 }
 
 // =============================================================================
@@ -173,7 +218,7 @@ void Boss::UpdateModel(float deltaTime) {
 			break;
 		case BossAttackState::Step::Attack:
 			clip = std::string(prefix) + "_Attack";
-			loop = (currentAttack_ == barrage_.get()); // 弾幕は 1 秒の動きをくり返す
+			loop = (currentAttack_ == barrage_.get()); // 二重弾幕は 1 秒の動きを 10 秒くり返す
 			break;
 		case BossAttackState::Step::Recovery:
 			clip = "Recovery";
@@ -205,9 +250,24 @@ void Boss::UpdateModel(float deltaTime) {
 		model_->SetMaterialBrightness("Glow_Core", modelGlowScale_);
 	}
 
-	model_->SetMaterialBrightness("Glow_Eye", modelGlowScale_);
+	// 予兆の間は目・排気口がだんだん明るくなり、攻撃の瞬間に最も明るく、硬直で暗くなる
+	float attackGlow = 1.0f;
 
-	model_->SetMaterialBrightness("Glow_Vent", modelGlowScale_);
+	if (attacking) {
+
+		const float t = std::clamp(currentAttack_->GetStepTimer() / (std::max)(currentAttack_->GetCurrentStepDuration(), 0.001f), 0.0f, 1.0f);
+
+		switch (currentAttack_->GetStep()) {
+		case BossAttackState::Step::Telegraph: attackGlow = 1.0f + modelAttackGlow_ * t; break;
+		case BossAttackState::Step::Attack:    attackGlow = 1.0f + modelAttackGlow_; break;
+		case BossAttackState::Step::Recovery:  attackGlow = 0.35f + 0.65f * t; break;
+		default: break;
+		}
+	}
+
+	model_->SetMaterialBrightness("Glow_Eye", modelGlowScale_ * attackGlow);
+
+	model_->SetMaterialBrightness("Glow_Vent", modelGlowScale_ * attackGlow);
 
 	// 位置：攻撃中の上下はアニメーションに任せる（登場演出などで外から動かす高さだけ反映する）
 	model_->SetPosition({center_.x, center_.y + (attacking ? 0.0f : height_), center_.z});
@@ -323,6 +383,11 @@ void Boss::ClearModelOverride(float blendTime) {
 	modelOverrideSpeed_ = 1.0f;
 }
 
+float Boss::GetFarAttackBonus() const {
+
+	return currentAttack_ == barrage_.get() ? barrage_->GetFarAttackBonus() : 1.0f;
+}
+
 bool Boss::IsRecovering() const {
 
 	return currentAttack_ && currentAttack_->GetStep() == BossAttackState::Step::Recovery;
@@ -427,7 +492,20 @@ void Boss::DrawImGui() {
 
 	ImGui::SameLine();
 
-	ImGui::Checkbox("Draw lines", &deDrawLines_);
+	ImGui::Checkbox("Draw lines (判定の範囲)", &deDrawLines_);
+
+	ImGui::SameLine();
+
+	ImGui::Checkbox("Draw effects", &deDrawFx_);
+
+	if (fx_ && ImGui::TreeNode("Effects (攻撃のエフェクト)")) {
+
+		fx_->DrawImGui();
+
+		ImGui::DragFloat("予兆で目・排気口を明るく", &modelAttackGlow_, 0.05f, 0.0f, 5.0f);
+
+		ImGui::TreePop();
+	}
 
 	if (ImGui::Button("Restart attack") && currentAttack_) {
 

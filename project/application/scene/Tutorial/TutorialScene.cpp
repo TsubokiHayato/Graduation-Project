@@ -452,6 +452,7 @@ void TutorialScene::SpriteDraw() {
 }
 
 void TutorialScene::ParticleDraw() {
+	boss_->DrawEffects(); // ボスの攻撃のエフェクト（危険範囲・ビーム・弾など）
 	booster_->DrawParticles();
 }
 

@@ -14,7 +14,8 @@ void TuboEngine::Order::Initialize() {
 
 	// ゲームのシーンを登録してから開始シーンを指定（登録は Initialize より前）
 	RegisterGameScenes();
-	SceneManager::GetInstance()->Initialize(TITLE);
+	// GameScene はタイトル画面から始まる（タイトル → 登場演出 → 戦闘）。旧 TitleScene にするなら TITLE
+	SceneManager::GetInstance()->Initialize(GAME);
 }
 
 void TuboEngine::Order::Update() {
