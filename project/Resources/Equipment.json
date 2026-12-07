@@ -30,12 +30,12 @@
       },
       "ranged": {
         "attack": {
-          "activeframes": 1,
+          "activeframes": 60,
           "attackinterval": 1.0,
           "damage": 184.0,
           "maxdamage": 184.0,
-          "recoveryframes": 0,
-          "startupframes": 0
+          "recoveryframes": 120,
+          "startupframes": 60
         },
         "transform": {
           "rotate": [

@@ -3,6 +3,7 @@
 #include "externals/imgui/imgui.h"
 #endif
 #include "Input.h"
+#include "LineManager.h"
 
 using namespace TuboEngine;
 
@@ -23,37 +24,57 @@ void AttackRanged::Initialize(const RangedAttackData& data, TuboEngine::Camera* 
     effectivemaxdamage_ = 0.0f;
     isediting_ = false;
 
-    // 攻撃中のオフセット
-    chargeOffset_ = { 0.0f, 3.0f, 0.0f };
-
-    // 当たり判定の生成
-    collider_ = std::make_unique<AttackRangedCollider>();
-    // 当たり判定の初期化
-    collider_->Initialize();
-    // 当たり判定の半径
-    collider_->SetRadius(1.5f);
-    // 初期位置をオブジェクトに合わせる
-    collider_->SetCenterPosition(object_->GetPosition());
+    // 攻撃中のビーム(仮)オブジェクトオフセット
+    chargeOffset_ = { 0.0f, 0.0f, 0.0f };
+    // ビームの初期位置
+    beamPosition_ = object_->GetPosition();
+    // ビーム発射状態
+    isBeamActive_ = false;
+    // ビーム初期化
+    beamStart_ = {};
+    beamEnd_ = {};
+    wasRPressed_ = false;
 }
 
 // =============================================================================
 // 更新処理
 // =============================================================================
 void AttackRanged::Update(const TuboEngine::Transform& transform) {
+    Input* input = Input::GetInstance();
+    // Rキーの状態
+    bool isRPressed = input->PushKey(DIK_R);
+    // クールタイム中なら終了
+    if (UpdateCooldown(isRPressed)) {
+        return;
+    }
 
+    // ビーム描画中なら終了
+    if (UpdateBeam(isRPressed)) {
+        return;
+    }
+
+    // プレイヤーに合わせて遠距離攻撃オブジェクトを更新
     UpdatePosition(transform);
-
-	object_->SetRotation(data_.transform.rotate);
-	object_->SetScale(data_.transform.scale);
+    object_->SetRotation(data_.transform.rotate);
+    object_->SetScale(data_.transform.scale);
     object_->Update();
-}
 
+    // チャージ処理
+    UpdateCharge(isRPressed);
+}
 
 // =============================================================================
 // 描画処理
 // =============================================================================
 void AttackRanged::Draw() {
-    object_->Draw();
+    // 発射位置のオブジェクト(非表示にする)
+   // object_->Draw();
+
+    // ビーム描画中
+    if (beamFrames_ > 0) {
+        LineManager* lineManager = LineManager::GetInstance();
+        lineManager->DrawLine(beamStart_, beamEnd_, { 0.0f, 1.0f, 1.0f, 1.0f });
+    }
 }
 
 // =============================================================================
@@ -84,46 +105,125 @@ void AttackRanged::UpdatePosition(const TuboEngine::Transform& transform) {
 
     Input* input = Input::GetInstance();
 
-    TuboEngine::Math::Vector3 offset{};
-
     // Rキーを押している間
     if (input->PushKey(DIK_R)) {
-        offset = chargeOffset_;
-    }
-    // 通常時
-    else {
-        offset = data_.transform.translate;
-    }
 
-    // プレイヤー位置を基準に配置
-    TuboEngine::Math::Vector3 position{
-        transform.translate.x + offset.x,
-        transform.translate.y + offset.y,
-        transform.translate.z + offset.z
+        isBeamActive_ = false;
+
+        // プレイヤー位置を基準に配置
+        TuboEngine::Math::Vector3 position{
+            transform.translate.x + chargeOffset_.x,
+            transform.translate.y + chargeOffset_.y,
+            transform.translate.z + chargeOffset_.z
+        };
+
+        object_->SetPosition(position);
+    } else {
+
+        // ビームがまだ発射されていない場合
+        if (!isBeamActive_) {
+
+            // オブジェクトの位置を始点にする
+            beamStart_ = object_->GetPosition();
+
+            // Z方向前方へビームを伸ばす
+            beamEnd_ = {
+                beamStart_.x,
+                beamStart_.y,
+                beamStart_.z + beamLength_
+            };
+
+            isBeamActive_ = true;
+        }
+    }
+}
+
+// =============================================================================
+// 2つのオブジェクト間の方向ベクトルを計算
+// =============================================================================
+TuboEngine::Math::Vector3 AttackRanged::CalculateDirection(const TuboEngine::Math::Vector3& start, const TuboEngine::Math::Vector3& target) {
+    // 2点間の差を計算
+    TuboEngine::Math::Vector3 direction{
+        target.x - start.x,
+        target.y - start.y,
+        target.z - start.z
     };
 
-    object_->SetPosition(position);
+    // ベクトルの長さを計算
+    float length = std::sqrt(
+        direction.x * direction.x +
+        direction.y * direction.y +
+        direction.z * direction.z
+    );
 
-    // 当たり判定の位置を更新
-  /*  if (collider_) {
-        collider_->SetCenterPosition(object_->GetPosition());
-        collider_->Draw();
-    }*/
-
-    // 当たり判定の位置とサイズを更新
-    if (collider_) {
-        collider_->SetCenterPosition(object_->GetPosition());
-        // Z方向のスケール比を計算
-        float scaleRatio = data_.transform.scale.z;
-        // Rキーを押している間
-        if (input->PushKey(DIK_R)) {
-            scaleRatio += 3.0f;
-        }
-        // 基準半径にスケール比を適用
-        collider_->SetRadius(1.5f * scaleRatio);
-        // 当たり判定を描画
-        collider_->Draw();
+    // 正規化（長さを1にする）
+    if (length > 0.0001f) {
+        direction.x /= length;
+        direction.y /= length;
+        direction.z /= length;
     }
+    return direction;
+}
+
+bool AttackRanged::UpdateCooldown(bool isRPressed) {
+    if (cooldownFrames_ <= 0) {
+        return false;
+    }
+    cooldownFrames_--;
+    wasRPressed_ = isRPressed;
+    return true;
+}
+
+bool AttackRanged::UpdateBeam(bool isRPressed) {
+
+    if (beamFrames_ <= 0) {
+        return false;
+    }
+    beamFrames_--;
+    if (beamFrames_ <= 0) {
+        // ビーム終了後、クールタイム開始
+        cooldownFrames_ = data_.attack.recoveryframes;
+    }
+    wasRPressed_ = isRPressed;
+    return true;
+}
+
+void AttackRanged::UpdateCharge(bool isRPressed) {
+    // Rキーを押している間
+    if (isRPressed) {
+        isCharging_ = true;
+        // チャージ時間を加算
+        if (chargeFrames_ < data_.attack.startupframes) {
+            chargeFrames_++;
+        }
+    }
+    // Rキーを離した瞬間
+    if (wasRPressed_ && !isRPressed && isCharging_) {
+        // 必要なチャージ時間を満たしているか
+        if (chargeFrames_ >= data_.attack.startupframes) {
+            FireBeam();
+        }
+        // チャージ状態をリセット
+        isCharging_ = false;
+        chargeFrames_ = 0;
+    }
+    wasRPressed_ = isRPressed;
+}
+
+void AttackRanged::FireBeam() {
+    // ビームの始点
+    beamStart_ = object_->GetPosition();
+    // 仮にZ方向へ発射
+    beamEnd_ = { beamStart_.x, beamStart_.y, beamStart_.z + beamLength_ };
+    // ビーム描画時間を設定
+    beamFrames_ = data_.attack.activeframes;
+}
+
+// =============================================================================
+// ビームの長さを設定
+// =============================================================================
+void AttackRanged::SetBeamLength(float length) {
+    beamLength_ = (std::max)(0.0f, length);
 }
 
 // =============================================================================
@@ -170,6 +270,49 @@ void AttackRanged::DrawImGui() {
 
         ImGui::Separator();
 
+        // =========================================
+        // チャージ状態
+        // =========================================
+        ImGui::SeparatorText("チャージ状態");
+        float chargeRate = 0.0f;
+        if (data_.attack.startupframes > 0) {
+            chargeRate = static_cast<float>(chargeFrames_) / static_cast<float>(data_.attack.startupframes);
+        }
+        ImGui::Text("チャージ : %s", isCharging_ ? "チャージ中" : "待機中");
+        ImGui::Text("チャージ時間 : %.2f / %.2f 秒", chargeFrames_ / 60.0f, data_.attack.startupframes / 60.0f);
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.2f, 0.7f, 1.0f, 1.0f));
+        ImGui::ProgressBar(chargeRate, ImVec2(-1.0f, 0.0f), "チャージ");
+        ImGui::PopStyleColor();
+        // =========================================
+        // クールタイム状態
+        // =========================================
+        ImGui::SeparatorText("クールタイム");
+        float cooldownRate = 0.0f;
+
+        if (data_.attack.recoveryframes > 0) {
+            cooldownRate = static_cast<float>(cooldownFrames_) / static_cast<float>(data_.attack.recoveryframes);
+        }
+
+        ImGui::Text("クールタイム : %s", cooldownFrames_ > 0 ? "クールタイム中" : "攻撃可能");
+        ImGui::Text("残り時間 : %.2f 秒", cooldownFrames_ / 60.0f);
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(1.0f, 0.4f, 0.3f, 1.0f));
+        ImGui::ProgressBar(cooldownRate, ImVec2(-1.0f, 0.0f), "クールタイム");
+        ImGui::PopStyleColor();
+        // =========================================
+        // ビーム状態
+        // =========================================
+        ImGui::SeparatorText("ビーム状態");
+        float beamRate = 0.0f;
+        if (data_.attack.activeframes > 0) {
+            beamRate = static_cast<float>(beamFrames_) / static_cast<float>(data_.attack.activeframes);
+        }
+        ImGui::Text("ビーム : %s", beamFrames_ > 0 ? "攻撃中" : "未発射");
+        ImGui::Text("攻撃残り時間 : %.2f / %.2f 秒", beamFrames_ / 60.0f, data_.attack.activeframes / 60.0f);
+        // 攻撃中ゲージ（緑色）
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.2f, 0.85f, 0.4f, 1.0f));
+        ImGui::ProgressBar(beamRate, ImVec2(-1.0f, 0.0f), "攻撃中");
+        ImGui::PopStyleColor();
+
         // 設定変更前の値を保存
         float oldMaxDamage = data_.attack.maxdamage;
         float oldAttackInterval = data_.attack.attackinterval;
@@ -182,7 +325,7 @@ void AttackRanged::DrawImGui() {
         auto oldTransform = data_.transform;
 
         // 攻撃中は設定変更不可
-        bool isAttacking = data_.attack.state != AttackState::None;
+        bool isAttacking = isCharging_ || beamFrames_ > 0 || cooldownFrames_ > 0;
         ImGui::BeginDisabled(isAttacking);
 
         // 攻撃設定
