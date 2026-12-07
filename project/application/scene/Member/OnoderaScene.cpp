@@ -65,7 +65,9 @@ void OnoderaScene::SpriteDraw() {
 	TextManager::GetInstance()->DrawAll();
 }
 
-void OnoderaScene::ParticleDraw() {}
+void OnoderaScene::ParticleDraw() {
+	EquipmentManager::GetInstance()->DrawEffects(); // 遠距離ビーム（光の帯）
+}
 
 // =============================================================================
 //  ImGui（Debug ビルドのみ）

@@ -1,11 +1,14 @@
 #pragma once
 #include "IScene.h"
 #include "Camera.h"
+#include "UniversalCamera.h"
 #include "Object3d.h"
 #include "DebugCamera.h"
 #include <memory>
 #include "BossWarning.h"
 #include "BossWarningRenderer.h"
+#include "Boss/Boss.h"
+#include "Player/Player.h"
 
 // Satou 個人用の作業シーン
 class SatouScene : public IScene {
@@ -17,16 +20,21 @@ public:
 	void SpriteDraw() override;
 	void ImGuiDraw() override;
 	void ParticleDraw() override;
-	TuboEngine::Camera* GetMainCamera() const override { return camera_.get(); }
-
+	TuboEngine::Camera* GetMainCamera() const override { return camera_->GetCamera();
+	}
+	// カメラのパラメータ設定
+	void SetupCamera();
 private:
-	std::unique_ptr<TuboEngine::Camera> camera_;
+	std::unique_ptr<TuboEngine::UniversalCamera> camera_;
 
 	std::unique_ptr<TuboEngine::DebugCamera> debugCamera_;
 
 	// 座標軸（動作確認用。不要なら消してOK）
 	std::unique_ptr<TuboEngine::Object3d> axis_;
 
+
+	std::unique_ptr<Player> player_;
+	float minDistance_ = 2.0f;
 	// BossHit テスト用
 	float playerX_ = 5.0f, playerZ_ = 0.0f, playerRadius_ = 0.5f;
 
@@ -49,4 +57,13 @@ private:
 	BossHit::WarningRenderer warningRenderer_;
 
 	int warnFanIdx_ = 3; // 初期は 90°
+
+
+	std::unique_ptr<Boss> boss_;
+	float stageRadius_ = 20.0f;
+	// ボスの攻撃が自機に当たった記録（仮。プレイヤーの HP ができたら置き換える）
+	float lastBossDamage_ = 0.0f;
+	float totalBossDamage_ = 0.0f;
+	int bossHitCount_ = 0;
+
 };

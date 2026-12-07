@@ -1,4 +1,5 @@
 #include "PlayerEnergyOutput.h"
+#include "MeleeFeature.h"
 #include "SliderInput.h"
 #include "Input.h"
 #include "GameTime.h"
@@ -12,6 +13,7 @@
 // =============================================================================
 void PlayerEnergyOutput::Initialize(const PlayerEnergyData& energyData) {
     energyData_ = energyData;
+    RemoveMeleeOutput();
 }
 
 // =============================================================================
@@ -24,6 +26,28 @@ void PlayerEnergyOutput::Update() {
     } else if (useKeyHold_) {
         ApplyKeyHoldInput();
     }
+    // ImGui で入れた値なども含めて、近距離を止めている間は 0 にしておく
+    RemoveMeleeOutput();
+}
+
+// =============================================================================
+//  近距離攻撃を止めている間（MeleeFeature.h）
+// =============================================================================
+void PlayerEnergyOutput::RemoveMeleeOutput() {
+    if (kMeleeEnabled || energyData_.fight <= 0.0f) {
+        return;
+    }
+    const float fight = energyData_.fight;
+    const float others = energyData_.shield + energyData_.beam + energyData_.booster;
+    if (others > 0.0001f) {
+        const float scale = (others + fight) / others;
+        energyData_.shield *= scale;
+        energyData_.beam *= scale;
+        energyData_.booster *= scale;
+    } else {
+        energyData_.shield = energyData_.beam = energyData_.booster = fight / 3.0f;
+    }
+    energyData_.fight = 0.0f;
 }
 
 // =============================================================================
@@ -35,6 +59,9 @@ void PlayerEnergyOutput::ApplyKeyHoldInput() {
     TuboEngine::Input* input = TuboEngine::Input::GetInstance();
     static constexpr BYTE kKeys[4] = {DIK_1, DIK_2, DIK_3, DIK_4};
     for (int i = 0; i < 4; ++i) {
+        if (i == 1 && !kMeleeEnabled) {
+            continue; // 近距離を止めている間は 2 のキーを使わない
+        }
         if (input->PushKey(kKeys[i])) {
             heldMask_ |= 1u << i;
         }
@@ -50,6 +77,10 @@ void PlayerEnergyOutput::ApplyKeyHoldInput() {
     const float dt = TuboEngine::Time::DeltaTime();
     for (int i = 0; i < 4; ++i) {
         float& v = keyValues_[i];
+        if (i == 1 && !kMeleeEnabled) {
+            v = 0.0f; // 近距離は 0 のまま（残りの 3 部位で 100%）
+            continue;
+        }
         if (heldMask_ & (1u << i)) {
             v = (std::min)(v + keyHold_.riseRate * dt, 1.0f);
         } else if (heldMask_ != 0) {
@@ -94,6 +125,9 @@ void PlayerEnergyOutput::ApplySliderInput() {
     float sum = 0.0f;
     for (int i = 0; i < 4; ++i) {
         rate[i] = slider->Get(i); // 0.0〜1.0
+        if (i == 1 && !kMeleeEnabled) {
+            rate[i] = 0.0f; // 近距離を止めている間は 1 本目のスライダーを使わない
+        }
         sum += rate[i];
     }
     // 合計が 1 を超えたら比率を保ったまま 1 に収める
@@ -213,7 +247,9 @@ void PlayerEnergyOutput::DrawImGui() {
 
         // 入力
         bool shieldChanged = ImGui::InputFloat("シールド出力", &energyData_.shield, 0.1f, 1.0f, "%.1f");
-        bool fightChanged = ImGui::InputFloat("近距離攻撃出力", &energyData_.fight, 0.1f, 1.0f, "%.1f");
+        ImGui::BeginDisabled(!kMeleeEnabled);
+        bool fightChanged = ImGui::InputFloat(kMeleeEnabled ? "近距離攻撃出力" : "近距離攻撃出力（停止中）", &energyData_.fight, 0.1f, 1.0f, "%.1f");
+        ImGui::EndDisabled();
         bool beamChanged = ImGui::InputFloat("遠距離攻撃出力", &energyData_.beam, 0.1f, 1.0f, "%.1f");
         bool boosterChanged = ImGui::InputFloat("ブースター出力", &energyData_.booster, 0.1f, 1.0f, "%.1f");
         // =========================================

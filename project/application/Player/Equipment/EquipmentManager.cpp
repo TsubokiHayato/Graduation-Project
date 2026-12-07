@@ -1,4 +1,5 @@
 #include "EquipmentManager.h"
+#include "../MeleeFeature.h"
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
@@ -56,8 +57,10 @@ void EquipmentManager::Update(const PlayerEnergyData& energyData, const TuboEngi
 
     // シールド更新
     shield_.Update(transform.translate);
-    // 近距離攻撃更新
-    attackmelee_.Update(transform);
+    // 近距離攻撃更新（止めている間はしない。MeleeFeature.h）
+    if (kMeleeEnabled) {
+        attackmelee_.Update(transform.translate);
+    }
     // 遠距離攻撃更新
     attackranged_.Update(transform);
 }
@@ -68,10 +71,19 @@ void EquipmentManager::Update(const PlayerEnergyData& energyData, const TuboEngi
 void EquipmentManager::Draw() {
     // シールド 描画
     shield_.Draw();
-    // 近距離攻撃 描画
-    attackmelee_.Draw();
+    // 近距離攻撃 描画（止めている間は出さない。MeleeFeature.h）
+    if (kMeleeEnabled) {
+        attackmelee_.Draw();
+    }
     // 遠距離攻撃 描画
     attackranged_.Draw();
+}
+
+// =========================================
+// 攻撃のエフェクト（遠距離ビームの光の帯）
+// =========================================
+void EquipmentManager::DrawEffects() {
+    attackranged_.DrawEffects();
 }
 
 // =========================================
@@ -176,18 +188,22 @@ void EquipmentManager::DrawImGui(PlayerHP& hp, PlayerState& state) {
     // =========================================
     // 近距離攻撃設定
     // =========================================
-    attackmelee_.DrawImGui();
+    if (kMeleeEnabled) {
+        attackmelee_.DrawImGui();
 
-    ImGui::BeginDisabled(disabled);
-    // セーブ関数
-    if (ImGui::Button("保存（近）")) {
-        DataSave("Melee");
+        ImGui::BeginDisabled(disabled);
+        // セーブ関数
+        if (ImGui::Button("保存（近）")) {
+            DataSave("Melee");
+        }
+        // リセット関数
+        if (ImGui::Button("初期化（近）")) {
+            DataReset("Melee");
+        }
+        ImGui::EndDisabled();
+    } else {
+        ImGui::TextDisabled("近距離攻撃：停止中（MeleeFeature.h の kMeleeEnabled）");
     }
-    // リセット関数
-    if (ImGui::Button("初期化（近）")) {
-        DataReset("Melee");
-    }
-    ImGui::EndDisabled();
     ImGui::Separator();
     // =========================================
     // 近距離攻撃設定完了

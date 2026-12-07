@@ -173,6 +173,7 @@
     <ClCompile Include="application\Player\Equipment\Shield\ShieldEffect.cpp">
       <Filter>application\Player\Equipment\Shield</Filter>
     </ClCompile>
+    <ClCompile Include="BossHPGauge.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="FadeScreen.h" />
@@ -263,6 +264,9 @@
     <ClInclude Include="application\Player\PlayerEnergyOutput.h">
       <Filter>application\Player</Filter>
     </ClInclude>
+    <ClInclude Include="application\Player\MeleeFeature.h">
+      <Filter>application\Player</Filter>
+    </ClInclude>
     <ClInclude Include="application\Player\PlayerHP.h">
       <Filter>application\Player</Filter>
     </ClInclude>
@@ -308,5 +312,6 @@
     <ClInclude Include="application\Player\TransformJson.h">
       <Filter>application\Player</Filter>
     </ClInclude>
+    <ClInclude Include="BossHPGauge.h" />
   </ItemGroup>
 </Project>

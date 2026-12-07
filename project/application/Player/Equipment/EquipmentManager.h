@@ -34,6 +34,8 @@ public:
     void Update(const PlayerEnergyData& energyData, const TuboEngine::Transform& transform);
     // 描画処理
     void Draw();
+    // 攻撃のエフェクト（遠距離ビームの光の帯）。3D オブジェクトの後、シーンの ParticleDraw で呼ぶ
+    void DrawEffects();
     // ImGui
     void DrawImGui(PlayerHP& hp, PlayerState& state);
     // ダメージ処理

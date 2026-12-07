@@ -22,6 +22,8 @@ class TextObject;
 //  TutorialScene
 //  チュートリアル。次の順に1つずつ進める。
 //    1. 移動 → 2. 近距離攻撃 → 3. 遠距離攻撃 → 4. 出力の調整
+//    ※ 近距離攻撃を止めている間（MeleeFeature.h の kMeleeEnabled = false）は 2 を飛ばして 5 ステップ。
+//       Resources/Text/Tutorial.json の「STEP n / 5」はこの並び。近距離を戻すときは「/ 6」の番号に戻す
 //    → 5. ボスの全方位爆撃をシールドで防御 → 6. ボスの硬直中に弱点（背中のコア）を攻撃 → 完了
 //
 //  ・キャラクター・装備・カメラ・レティクルは GameScene と同じものを使う（操作も GameScene と同じ）。
@@ -63,6 +65,8 @@ private:
 	// ---- 進行 ----
 	// ステップを始める（判定用の値の記録・ボスへの指示）
 	void EnterStep(int step);
+	// 次（direction = +1）/ 前（-1）のステップ。近距離攻撃を止めている間は STEP「近距離攻撃」を飛ばす（MeleeFeature.h）
+	static int NextStep(int step, int direction);
 	// ステップを達成したか
 	bool IsStepCompleted(int step) const;
 	// 本物の判定があるステップか（無いステップでは「Enter で次へ」を表示する）
@@ -117,6 +121,10 @@ private:
 	float energyChanged_ = 0.0f;
 	// シールドで防御：全方位爆撃をシールドだけで受けきった
 	bool shieldGuarded_ = false;
+	// 遠距離攻撃：ビームがボスに当たった
+	bool rangedHit_ = false;
+	// 弱点：ボスの硬直中に、背中のコアへビームが当たった
+	bool coreHitInRecovery_ = false;
 	// ボスが待機に戻ってから次の攻撃までの時間
 	float bossIdleTimer_ = 0.0f;
 
