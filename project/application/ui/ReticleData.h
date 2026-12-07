@@ -38,4 +38,11 @@ struct ReticleData {
     float bracketthickness = 2.5f; // 角かっこの太さ
     float screenmargin = 220.0f;    // 画面外の敵を指すとき、画面の端から離す距離
     TuboEngine::Math::Vector4 lockoncolor = {1.0f, 0.2f, 0.2f, 1.0f};
+
+    // ---- 遠距離攻撃のゲージ（内側の円）----
+    float rangedthickness = 4.0f;                                              // ゲージの太さ
+    TuboEngine::Math::Vector4 rangedreadycolor = {0.20f, 0.85f, 0.30f, 0.55f}; // 撃てる（一周、うすい緑）
+    TuboEngine::Math::Vector4 rangedchargecolor = {0.35f, 1.00f, 0.45f, 1.0f}; // ためている
+    TuboEngine::Math::Vector4 rangedfullcolor = {0.85f, 1.00f, 0.90f, 1.0f};   // ためきった・撃っている
+    TuboEngine::Math::Vector4 rangedcooldowncolor = {0.55f, 0.60f, 0.62f, 0.8f}; // 冷却中（灰色で満ちていく）
 };

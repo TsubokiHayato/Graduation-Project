@@ -27,7 +27,7 @@
     "gaugeradius": 205.0,
     "gaugethickness": 6.7,
     "innerradius": 171.0,
-    "innerthickness": 1.5,
+    "innerthickness": 0.5,
     "lockoncolor": [
       1.0,
       0.20000000298023224,

@@ -1,6 +1,7 @@
 #pragma once
 #include "EquipmentData.h"
 #include "Object3d.h"
+#include <algorithm>
 #include <memory>
 
 class BossFxRenderer;
@@ -155,6 +156,14 @@ public:
     int GetBeamFrames() const { return beamFrames_; }
     // ビームが発射中かどうか
     bool IsBeamActive() const { return beamFrames_ > 0; }
+    // クールタイム中かどうか
+    bool IsCoolingDown() const { return cooldownFrames_ > 0; }
+    // ためた割合（0→1。1 でたまりきって、離すと撃てる）
+    float GetChargeRatio() const { return data_.attack.startupframes > 0 ? (std::min)(static_cast<float>(chargeFrames_) / static_cast<float>(data_.attack.startupframes), 1.0f) : 1.0f; }
+    // 撃っている残り（1→0）
+    float GetBeamRemainRatio() const { return data_.attack.activeframes > 0 ? static_cast<float>(beamFrames_) / static_cast<float>(data_.attack.activeframes) : 0.0f; }
+    // クールタイムの進み（0→1。1 で撃てる）
+    float GetCooldownProgress() const { return data_.attack.recoveryframes > 0 ? 1.0f - static_cast<float>(cooldownFrames_) / static_cast<float>(data_.attack.recoveryframes) : 1.0f; }
     // ビームの始点を取得
     TuboEngine::Math::Vector3 GetBeamStart() const { return beamStart_; }
     // ビームの終点を取得

@@ -59,7 +59,7 @@ void EquipmentManager::Update(const PlayerEnergyData& energyData, const TuboEngi
     shield_.Update(transform.translate);
     // 近距離攻撃更新（止めている間はしない。MeleeFeature.h）
     if (kMeleeEnabled) {
-        attackmelee_.Update(transform.translate);
+        attackmelee_.Update(transform);
     }
     // 遠距離攻撃更新
     attackranged_.Update(transform);

@@ -14,6 +14,7 @@
 /// 画面中央のレティクル。中心の「＋」と内側の円、その外側に
 /// 4部位（近接・遠距離・シールド・ブースター）の出力配分を示す時計回りの円弧ゲージを描く。
 /// 円弧の長さは出力（%）に比例する（シールド100%なら青が一周）。
+/// 内側の円には遠距離攻撃の状態（冷却 → 撃てる → ためる → 撃つ）をゲージで重ねる。
 /// 白テクスチャの小さなスプライトを回転させて並べて円弧を作る。
 /// </summary>
 class Reticle {
@@ -22,6 +23,14 @@ public:
 	enum class Part { Melee, Ranged, Shield, Booster, Count };
 	static constexpr int kPartCount = static_cast<int>(Part::Count);
 
+	/// <summary>
+	/// 遠距離攻撃の状態（内側の円のゲージ）
+	///   Ready    ：撃てる。内側の円が一周うすい緑。冷却が終わった瞬間に一度光る
+	///   Charging ：R でためている。ratio（0→1）だけ真上から時計回りに満ちる。たまりきったら脈打つ
+	///   Firing   ：撃っている。ratio（1→0。残り時間）だけ残って減っていく
+	///   Cooldown ：冷却中。ratio（0→1。冷却の進み）だけ灰色で満ちていく
+	/// </summary>
+	enum class RangedState { Ready, Charging, Firing, Cooldown };
 	void Initialize();
 	/// <summary>表示を目標の出力配分へなめらかに追従させ、スプライトを配置する</summary>
 	void Update(float deltaTime);
@@ -52,6 +61,11 @@ public:
 	/// <summary>太く見せる部位（bit = Part の番号）。配分を変えている部位を目立たせる</summary>
 	void SetHighlightMask(uint32_t mask) { highlightMask_ = mask; }
 
+	/// <summary>遠距離攻撃のゲージ（内側の円）。毎フレーム入れる。ratio の意味は RangedState を参照</summary>
+	void SetRangedGauge(RangedState state, float ratio);
+	/// <summary>遠距離攻撃のゲージを出すか（タイトル画面などでは出さない）</summary>
+	void SetRangedGaugeVisible(bool visible) { rangedVisible_ = visible; }
+
 	/// <summary>
 	/// ロックオン中は毎フレーム呼ぶ。敵のワールド座標を画面座標に直し、レティクルをそこへ寄せる。
 	/// 画面外（カメラの後ろを含む）のときは画面の端に張り付く
@@ -80,6 +94,8 @@ private:
 	void PlaceBar(TuboEngine::Math::Vector2 mid, float angle, float length, float thickness, const TuboEngine::Math::Vector4& color);
 	/// <summary>円弧を細かいバーの連なりで置く（startAngle から時計回りに sweep）</summary>
 	void PlaceArc(float radius, float startAngle, float sweep, float thickness, const TuboEngine::Math::Vector4& color);
+	/// <summary>内側の円に遠距離攻撃のゲージを置く</summary>
+	void PlaceRangedGauge(float deltaTime);
 	/// <summary>円周上の endAngle に時計回り向きの矢じり（く の字）を置く</summary>
 	void PlaceArrowHead(float radius, float endAngle, const TuboEngine::Math::Vector4& color);
 
@@ -147,6 +163,20 @@ private:
 	float bracketThickness_ = 2.5f;
 	float screenMargin_ = 220.0f;   // 画面外の敵を指すとき、画面の端から離す距離
 	TuboEngine::Math::Vector4 lockOnColor_ = {1.0f, 0.2f, 0.2f, 1.0f};
+
+	// 遠距離攻撃のゲージ（内側の円）
+	RangedState rangedState_ = RangedState::Ready;
+	RangedState prevRangedState_ = RangedState::Ready;
+	float rangedRatio_ = 1.0f;
+	bool rangedVisible_ = true;
+	float rangedThickness_ = 4.0f;
+	TuboEngine::Math::Vector4 rangedReadyColor_ = {0.20f, 0.85f, 0.30f, 0.55f};
+	TuboEngine::Math::Vector4 rangedChargeColor_ = {0.35f, 1.00f, 0.45f, 1.0f};
+	TuboEngine::Math::Vector4 rangedFullColor_ = {0.85f, 1.00f, 0.90f, 1.0f};
+	TuboEngine::Math::Vector4 rangedCooldownColor_ = {0.55f, 0.60f, 0.62f, 0.8f};
+	float rangedReadyFlash_ = 0.0f;      // 冷却が終わった瞬間の光（1 → 0）
+	float rangedReadyFlashTime_ = 0.35f; // 光る時間（秒）
+	float rangedTime_ = 0.0f;            // 脈打つ用の時間
 
 	// 調整パラメータの保存・読み込み（Resources/Reticle.json）
 	ReticleDataJson json_;

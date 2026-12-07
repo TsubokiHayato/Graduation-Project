@@ -76,6 +76,11 @@ ReticleData Reticle::MakeData() const {
 	data.bracketthickness = bracketThickness_;
 	data.screenmargin = screenMargin_;
 	data.lockoncolor = lockOnColor_;
+	data.rangedthickness = rangedThickness_;
+	data.rangedreadycolor = rangedReadyColor_;
+	data.rangedchargecolor = rangedChargeColor_;
+	data.rangedfullcolor = rangedFullColor_;
+	data.rangedcooldowncolor = rangedCooldownColor_;
 	return data;
 }
 
@@ -107,6 +112,16 @@ void Reticle::ApplyData(const ReticleData& data) {
 	bracketThickness_ = data.bracketthickness;
 	screenMargin_ = data.screenmargin;
 	lockOnColor_ = data.lockoncolor;
+	rangedThickness_ = data.rangedthickness;
+	rangedReadyColor_ = data.rangedreadycolor;
+	rangedChargeColor_ = data.rangedchargecolor;
+	rangedFullColor_ = data.rangedfullcolor;
+	rangedCooldownColor_ = data.rangedcooldowncolor;
+}
+
+void Reticle::SetRangedGauge(RangedState state, float ratio) {
+	rangedState_ = state;
+	rangedRatio_ = std::clamp(ratio, 0.0f, 1.0f);
 }
 
 // =============================================================================
@@ -131,6 +146,9 @@ void Reticle::Update(float deltaTime) {
 
 	// 内側の円
 	PlaceArc(innerRadius_, 0.0f, 2.0f * kPi, innerThickness_, baseColor_);
+
+	// 内側の円に重ねる遠距離攻撃のゲージ
+	PlaceRangedGauge(deltaTime);
 
 	// 中心の「＋」
 	if (crossVisible_) {
@@ -185,6 +203,60 @@ void Reticle::Update(float deltaTime) {
 
 	for (size_t i = 0; i < used_; ++i) {
 		pool_[i]->Update();
+	}
+}
+
+// =============================================================================
+//  遠距離攻撃のゲージ（内側の円）
+//    冷却中：灰色で真上から時計回りに満ちていく → 満ちたら「撃てる」になって一度光る
+//    撃てる：一周うすい緑
+//    ためる：明るい緑で満ちていく。たまりきったら白っぽく脈打つ（離すと撃てる）
+//    撃つ　：白っぽい一周が、撃っている残り時間だけ減っていく
+// =============================================================================
+void Reticle::PlaceRangedGauge(float deltaTime) {
+	rangedTime_ += deltaTime;
+	rangedReadyFlash_ = (std::max)(0.0f, rangedReadyFlash_ - deltaTime / (std::max)(rangedReadyFlashTime_, 0.01f));
+
+	// 冷却が終わった瞬間に光らせる
+	if (prevRangedState_ == RangedState::Cooldown && rangedState_ == RangedState::Ready) {
+		rangedReadyFlash_ = 1.0f;
+	}
+	prevRangedState_ = rangedState_;
+
+	if (!rangedVisible_) {
+		return;
+	}
+
+	const float full = 2.0f * kPi;
+	switch (rangedState_) {
+	case RangedState::Ready: {
+		Vector4 color = rangedReadyColor_;
+		float thickness = rangedThickness_;
+		if (rangedReadyFlash_ > 0.0f) {
+			// 白く太く光ってから、うすい緑へ戻る
+			const float f = rangedReadyFlash_;
+			color = {color.x + (1.0f - color.x) * f, color.y + (1.0f - color.y) * f, color.z + (1.0f - color.z) * f, color.w + (1.0f - color.w) * f};
+			thickness *= 1.0f + f;
+		}
+		PlaceArc(innerRadius_, kStartAngle, full, thickness, color);
+		break;
+	}
+	case RangedState::Charging:
+		if (rangedRatio_ >= 1.0f) {
+			// たまりきった：脈打つ
+			const float pulse = 0.5f + 0.5f * std::sin(rangedTime_ * 12.0f);
+			PlaceArc(innerRadius_, kStartAngle, full, rangedThickness_ * (1.2f + 0.4f * pulse), rangedFullColor_);
+		} else {
+			PlaceArc(innerRadius_, kStartAngle, full, rangedThickness_ * 0.6f, rangedReadyColor_);
+			PlaceArc(innerRadius_, kStartAngle, full * rangedRatio_, rangedThickness_, rangedChargeColor_);
+		}
+		break;
+	case RangedState::Firing:
+		PlaceArc(innerRadius_, kStartAngle, full * rangedRatio_, rangedThickness_ * 1.2f, rangedFullColor_);
+		break;
+	case RangedState::Cooldown:
+		PlaceArc(innerRadius_, kStartAngle, full * rangedRatio_, rangedThickness_, rangedCooldownColor_);
+		break;
 	}
 }
 
@@ -365,6 +437,15 @@ void Reticle::DrawImGui() {
 	ImGui::DragFloat("Bracket Thickness", &bracketThickness_, 0.1f, 0.5f, 20.0f);
 	ImGui::DragFloat("Screen Margin", &screenMargin_, 0.5f, 0.0f, 300.0f);
 	ImGui::ColorEdit4("Lock On Color", &lockOnColor_.x);
+	ImGui::SeparatorText("Ranged Gauge (遠距離攻撃・内側の円)");
+	static const char* const kRangedStateNames[] = {"撃てる", "ためている", "撃っている", "冷却中"};
+	ImGui::Text("状態: %s  %.0f%%", kRangedStateNames[static_cast<int>(rangedState_)], rangedRatio_ * 100.0f);
+	ImGui::DragFloat("Ranged Thickness", &rangedThickness_, 0.1f, 0.5f, 20.0f);
+	ImGui::ColorEdit4("Ready (撃てる)", &rangedReadyColor_.x);
+	ImGui::ColorEdit4("Charge (ためている)", &rangedChargeColor_.x);
+	ImGui::ColorEdit4("Full (ためきった・撃つ)", &rangedFullColor_.x);
+	ImGui::ColorEdit4("Cooldown (冷却中)", &rangedCooldownColor_.x);
+	ImGui::DragFloat("Ready Flash (s)", &rangedReadyFlashTime_, 0.01f, 0.01f, 2.0f);
 	ImGui::Text("Sprites: %zu / pool %zu", used_, pool_.size());
 	ImGui::End();
 #endif

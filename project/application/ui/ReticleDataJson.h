@@ -77,7 +77,12 @@ private:
     X("bracketlength", bracketlength)       \
     X("bracketthickness", bracketthickness) \
     X("screenmargin", screenmargin)         \
-    X("lockoncolor", lockoncolor)
+    X("lockoncolor", lockoncolor)           \
+    X("rangedthickness", rangedthickness)   \
+    X("rangedreadycolor", rangedreadycolor) \
+    X("rangedchargecolor", rangedchargecolor) \
+    X("rangedfullcolor", rangedfullcolor)   \
+    X("rangedcooldowncolor", rangedcooldowncolor)
 
 TUBO_JSON_DEFINE(ReticleData, RETICLE_DATA_FIELDS)
 
