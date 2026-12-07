@@ -225,14 +225,29 @@ void BossAttackOmniBomb::DrawFx(const Boss& boss, BossFxRenderer& fx) const {
 // -----------------------------------------------------------------------------
 //  ImGui（固有パラメータ）
 // -----------------------------------------------------------------------------
+#define BOSS_OMNIBOMB_FIELDS(X)       \
+	X("radius", radius)               \
+	X("riseHeight", riseHeight)       \
+	X("blastTime", blastTime)         \
+	X("landTime", landTime)           \
+	X("waveHeight", waveHeight)       \
+	X("afterglowTime", afterglowTime)
+TUBO_JSON_DEFINE(BossAttackOmniBomb::Params, BOSS_OMNIBOMB_FIELDS)
+
+void BossAttackOmniBomb::WriteParams(JsonManager::Json& json) const { json = params_; }
+void BossAttackOmniBomb::ReadParams(const JsonManager::Json& json) { json.get_to(params_); }
+
 void BossAttackOmniBomb::DrawImGuiParams() {
 #ifdef USE_IMGUI
-	ImGui::DragFloat("Radius", &params_.radius, 0.1f, 0.0f, 100.0f);
-	ImGui::DragFloat("Rise height", &params_.riseHeight, 0.05f, 0.0f, 20.0f);
-	ImGui::DragFloat("Blast time", &params_.blastTime, 0.01f, 0.05f, 3.0f);
-	ImGui::DragFloat("Land time", &params_.landTime, 0.01f, 0.05f, 3.0f);
-	ImGui::DragFloat("Wave height (衝撃波の高さ)", &params_.waveHeight, 0.05f, 0.0f, 10.0f);
-	ImGui::DragFloat("Afterglow (地面の光が消えるまで)", &params_.afterglowTime, 0.05f, 0.0f, 5.0f);
-	ImGui::Text("Last hit : %s", lastHitResult_ ? "HIT" : "-");
+	ImGui::DragFloat("爆撃の半径 (Radius)", &params_.radius, 0.1f, 0.0f, 100.0f, "%.1f m");
+	ImGui::DragFloat("攻撃時間＝爆発が広がる時間 (Blast)", &params_.blastTime, 0.01f, 0.05f, 3.0f, "%.2f 秒");
+	if (ImGui::TreeNode("演出")) {
+		ImGui::DragFloat("予兆で上がる高さ (Rise)", &params_.riseHeight, 0.05f, 0.0f, 20.0f, "%.2f m");
+		ImGui::DragFloat("硬直で降りる時間 (Land)", &params_.landTime, 0.01f, 0.05f, 3.0f, "%.2f 秒");
+		ImGui::DragFloat("衝撃波の高さ (Wave height)", &params_.waveHeight, 0.05f, 0.0f, 10.0f, "%.2f m");
+		ImGui::DragFloat("地面の光が消えるまで (Afterglow)", &params_.afterglowTime, 0.05f, 0.0f, 5.0f, "%.2f 秒");
+		ImGui::TreePop();
+	}
+	ImGui::Text("最後の判定 : %s", lastHitResult_ ? "当たった" : "-");
 #endif
 }

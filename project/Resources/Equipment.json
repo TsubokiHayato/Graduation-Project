@@ -64,7 +64,7 @@
         0.0,
         0.0
       ],
-      "rechargerate": 100.0,
+      "rechargerate": 500.0,
       "rechargetime": 1.0,
       "shield": 500.0
     }

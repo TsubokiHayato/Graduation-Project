@@ -34,6 +34,7 @@ public:
 	BossAttackSweep();
 
 	const char* GetName() const override { return "近接薙ぎ払い (Sweep)"; }
+	const char* GetJsonKey() const override { return "sweep"; }
 	void DrawLines(const Boss& boss) const override;
 	void DrawFx(const Boss& boss, BossFxRenderer& fx) const override;
 
@@ -49,6 +50,8 @@ protected:
 	void OnExit(Boss& boss) override;
 	float GetAttackDuration() const override { return params_.swingTime; }
 	void DrawImGuiParams() override;
+	void WriteParams(TuboEngine::JsonManager::Json& json) const override;
+	void ReadParams(const TuboEngine::JsonManager::Json& json) override;
 
 private:
 	// 当たり判定（4-7）

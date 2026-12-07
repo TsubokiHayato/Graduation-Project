@@ -61,6 +61,7 @@ public:
 	BossAttackBarrage();
 
 	const char* GetName() const override { return "二重弾幕 (Barrage)"; }
+	const char* GetJsonKey() const override { return "barrage"; }
 	void DrawLines(const Boss& boss) const override;
 	void DrawFx(const Boss& boss, BossFxRenderer& fx) const override;
 
@@ -79,6 +80,8 @@ protected:
 	// 弾幕の 10 秒は速度倍率で伸ばさない（Update には倍率を掛けた時間が来るので、その分だけ縮めておく）
 	float GetAttackDuration() const override { return params_.duration * durationScale_; }
 	void DrawImGuiParams() override;
+	void WriteParams(TuboEngine::JsonManager::Json& json) const override;
+	void ReadParams(const TuboEngine::JsonManager::Json& json) override;
 
 private:
 	struct Bullet {

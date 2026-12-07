@@ -29,6 +29,7 @@ public:
 	BossAttackOmniBomb();
 
 	const char* GetName() const override { return "全方位爆撃 (OmniBomb)"; }
+	const char* GetJsonKey() const override { return "omniBomb"; }
 	void DrawLines(const Boss& boss) const override;
 	void DrawFx(const Boss& boss, BossFxRenderer& fx) const override;
 
@@ -44,6 +45,8 @@ protected:
 	void OnExit(Boss& boss) override;
 	float GetAttackDuration() const override { return params_.blastTime; }
 	void DrawImGuiParams() override;
+	void WriteParams(TuboEngine::JsonManager::Json& json) const override;
+	void ReadParams(const TuboEngine::JsonManager::Json& json) override;
 
 private:
 	// 当たり判定（4-7）：距離 ≤ 爆撃の半径
