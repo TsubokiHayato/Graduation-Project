@@ -16,7 +16,7 @@ public:
     // 初期化処理
     void Initialize(TuboEngine::Camera* camera);
     // 更新処理
-    void Update(float deltaTime);
+    void Update();
     // 描画処理
     void Draw();
 

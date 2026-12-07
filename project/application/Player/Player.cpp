@@ -4,7 +4,7 @@
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
-
+#include "GameTime.h"
 using namespace TuboEngine;
 
 // =========================================
@@ -79,7 +79,9 @@ void Player::Initialize(TuboEngine::Camera* camera) {
 // =========================================
 // Update
 // =========================================
-void Player::Update(float deltaTime) {
+void Player::Update() {
+    const float dt = TuboEngine::Time::DeltaTime();
+
     // HPの更新処理
     hp_->Update();
 
@@ -87,8 +89,8 @@ void Player::Update(float deltaTime) {
     // HPゲージの更新
     if (hpGauge_) {
         hpGauge_->Update(
-            hp_->GetCurrentHP(),
-            deltaTime
+            hp_->GetHpRatio(),
+            dt
         );
     }
 
@@ -111,7 +113,9 @@ void Player::Draw() {
 
 void Player::DrawUI()
 {
-
+    if (hpGauge_) {
+        hpGauge_->Draw();
+    }
 }
 
 // =========================================
@@ -182,5 +186,21 @@ void Player::DrawImGui() {
     ImGui::Separator();
     // 移動処理関連のImGui
     movement_->DrawImGui(energyoutput_->GetBoosterOutputRate());
+#endif
+}
+
+void Player::DrawImGuiHPGauge() {
+
+#ifdef USE_IMGUI
+
+    if (ImGui::Begin("Player HP Gauge")) {
+
+        if (hpGauge_) {
+            hpGauge_->DrawImGui();
+        }
+    }
+
+    ImGui::End();
+
 #endif
 }

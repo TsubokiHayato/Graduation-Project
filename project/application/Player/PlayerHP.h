@@ -30,6 +30,15 @@ public:
     float GetCurrentHP() const { return hpdata_.currenthp; }
     // 最大HP取得
     float GetMaxHP() const { return hpdata_.maxhp; }
+    // HP割合取得
+    float GetHpRatio() const {
+        if (hpdata_.maxhp <= 0.0f) {
+            return 0.0f;
+        }
+
+        return hpdata_.currenthp / hpdata_.maxhp;
+    }
+
     // 無敵状態取得
     bool IsInvincible() const { return isInvincible_; }
 };
