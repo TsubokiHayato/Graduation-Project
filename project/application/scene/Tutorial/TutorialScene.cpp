@@ -19,55 +19,55 @@
 using namespace TuboEngine;
 
 namespace {
-// テキストのレイアウト（TextManager の JSON）
-constexpr char kTextLayoutPath[] = "Resources/Text/Tutorial.json";
+	// テキストのレイアウト（TextManager の JSON）
+	constexpr char kTextLayoutPath[] = "Resources/Text/Tutorial.json";
 
-// ステップの id（テキストの name「step_<id>_title」「step_<id>_body」に使う。enum Step の並びと対応）
-constexpr const char* kStepIds[] = {"move", "melee", "ranged", "power", "shield", "core"};
+	// ステップの id（テキストの name「step_<id>_title」「step_<id>_body」に使う。enum Step の並びと対応）
+	constexpr const char* kStepIds[] = { "move", "melee", "ranged", "power", "shield", "core" };
 
-// ボスの攻撃をゆっくりにする倍率（仕様書 6-2：チュートリアル中の速度倍率）
-constexpr float kTutorialBossSpeed = 0.6f;
-// ボスが待機に戻ってから、次の全方位爆撃を出すまでの時間（秒）
-constexpr float kBossAttackInterval = 1.5f;
+	// ボスの攻撃をゆっくりにする倍率（仕様書 6-2：チュートリアル中の速度倍率）
+	constexpr float kTutorialBossSpeed = 0.6f;
+	// ボスが待機に戻ってから、次の全方位爆撃を出すまでの時間（秒）
+	constexpr float kBossAttackInterval = 1.5f;
 
-// 移動のステップを達成するのに動く距離（m）
-constexpr float kMoveDistanceGoal = 15.0f;
-// 出力の調整のステップを達成するのに変える配分の量（4 部位の差の合計）
-constexpr float kEnergyChangeGoal = 30.0f;
+	// 移動のステップを達成するのに動く距離（m）
+	constexpr float kMoveDistanceGoal = 15.0f;
+	// 出力の調整のステップを達成するのに変える配分の量（4 部位の差の合計）
+	constexpr float kEnergyChangeGoal = 30.0f;
 
-// テキストのフェードインの長さ（秒）
-constexpr float kTextFadeTime = 0.3f;
+	// テキストのフェードインの長さ（秒）
+	constexpr float kTextFadeTime = 0.3f;
 
-// 地面の高さ / プレイヤー（block.obj は 2x2x2 の箱）の中心から足元までの高さ（GameScene と同じ）
-constexpr float kGroundHeight = 0.0f;
-constexpr float kPlayerHalfHeight = 1.0f;
+	// 地面の高さ / プレイヤー（block.obj は 2x2x2 の箱）の中心から足元までの高さ（GameScene と同じ）
+	constexpr float kGroundHeight = 0.0f;
+	constexpr float kPlayerHalfHeight = 1.0f;
 
-// ステージの縁をラインで描く（GameScene と同じ）
-void DrawStageCircle(float radius, const Math::Vector4& color) {
-	constexpr int kDivisions = 96;
-	constexpr float kTwoPi = 6.28318530718f;
-	LineManager* lm = LineManager::GetInstance();
-	for (int i = 0; i < kDivisions; ++i) {
-		const float a0 = kTwoPi * static_cast<float>(i) / kDivisions;
-		const float a1 = kTwoPi * static_cast<float>(i + 1) / kDivisions;
-		lm->DrawLine({std::cos(a0) * radius, kGroundHeight, std::sin(a0) * radius},
-		             {std::cos(a1) * radius, kGroundHeight, std::sin(a1) * radius}, color);
-	}
-}
-
-// 決定入力（Enter / A ボタン / START）のトリガー
-bool TriggerDecide() {
-	Input* in = Input::GetInstance();
-	bool decide = in->TriggerKey(DIK_RETURN) || in->TriggerKey(DIK_NUMPADENTER);
-	XINPUT_STATE cur{}, prev{};
-	if (in->GetJoystickState(0, cur) && in->GetJoystickStatePrevious(0, prev)) {
-		auto trigger = [&](WORD mask) { return (cur.Gamepad.wButtons & mask) && !(prev.Gamepad.wButtons & mask); };
-		if (trigger(XINPUT_GAMEPAD_A) || trigger(XINPUT_GAMEPAD_START)) {
-			decide = true;
+	// ステージの縁をラインで描く（GameScene と同じ）
+	void DrawStageCircle(float radius, const Math::Vector4& color) {
+		constexpr int kDivisions = 96;
+		constexpr float kTwoPi = 6.28318530718f;
+		LineManager* lm = LineManager::GetInstance();
+		for (int i = 0; i < kDivisions; ++i) {
+			const float a0 = kTwoPi * static_cast<float>(i) / kDivisions;
+			const float a1 = kTwoPi * static_cast<float>(i + 1) / kDivisions;
+			lm->DrawLine({ std::cos(a0) * radius, kGroundHeight, std::sin(a0) * radius },
+				{ std::cos(a1) * radius, kGroundHeight, std::sin(a1) * radius }, color);
 		}
 	}
-	return decide;
-}
+
+	// 決定入力（Enter / A ボタン / START）のトリガー
+	bool TriggerDecide() {
+		Input* in = Input::GetInstance();
+		bool decide = in->TriggerKey(DIK_RETURN) || in->TriggerKey(DIK_NUMPADENTER);
+		XINPUT_STATE cur{}, prev{};
+		if (in->GetJoystickState(0, cur) && in->GetJoystickStatePrevious(0, prev)) {
+			auto trigger = [&](WORD mask) { return (cur.Gamepad.wButtons & mask) && !(prev.Gamepad.wButtons & mask); };
+			if (trigger(XINPUT_GAMEPAD_A) || trigger(XINPUT_GAMEPAD_START)) {
+				decide = true;
+			}
+		}
+		return decide;
+	}
 } // namespace
 
 // =============================================================================
@@ -92,8 +92,8 @@ void TutorialScene::Initialize() {
 	terrain_ = std::make_unique<Object3d>();
 	terrain_->Initialize("terrain/terrain.obj");
 	terrain_->SetCamera(camera_->GetCamera());
-	terrain_->SetPosition({0.0f, kGroundHeight, 0.0f});
-	terrain_->SetScale({stageRadius_, 1.0f, stageRadius_});
+	terrain_->SetPosition({ 0.0f, kGroundHeight, 0.0f });
+	terrain_->SetScale({ stageRadius_, 1.0f, stageRadius_ });
 
 	// ---- プレイヤー ----
 	player_ = std::make_unique<Player>();
@@ -114,10 +114,10 @@ void TutorialScene::Initialize() {
 	if (playerMech_.Initialize(camera_->GetCamera())) {
 		booster_->SetMountOffset(0, PlayerMech::kBoosterMountRight);
 		booster_->SetMountOffset(1, PlayerMech::kBoosterMountLeft);
-		booster_->SetNozzleScale({0.15f, 0.2f, 0.15f});
+		booster_->SetNozzleScale({ 0.15f, 0.2f, 0.15f });
 	} else {
-		booster_->SetMountOffset(0, {0.6f, 0.3f, -1.0f});  // 右
-		booster_->SetMountOffset(1, {-0.6f, 0.3f, -1.0f}); // 左
+		booster_->SetMountOffset(0, { 0.6f, 0.3f, -1.0f });  // 右
+		booster_->SetMountOffset(1, { -0.6f, 0.3f, -1.0f }); // 左
 	}
 	booster_->Initialize(player_->GetPlayerObject(), camera_->GetCamera());
 	booster_->SetGroundHeight(kGroundHeight);
@@ -125,14 +125,14 @@ void TutorialScene::Initialize() {
 	// ---- ボス：自分では攻撃を選ばず、ステップに合わせて攻撃を出す。チュートリアル中はゆっくり ----
 	boss_ = std::make_unique<Boss>();
 	boss_->SetAutoAttack(false);
-	boss_->Initialize(camera_->GetCamera(), {0.0f, kGroundHeight, 0.0f});
+	boss_->Initialize(camera_->GetCamera(), { 0.0f, kGroundHeight, 0.0f });
 	boss_->SetStageRadius(stageRadius_);
 	boss_->SetSpeedScale(kTutorialBossSpeed);
 	boss_->SetHitCallback([this](float damage) { OnBossHit(damage); });
 
 	// ---- レティクル（出力配分のゲージ付き） ----
 	TuboEngine::WinApp* winApp = TuboEngine::WinApp::GetInstance();
-	reticle_.SetCenter({winApp->GetClientWidth() * 0.5f, winApp->GetClientHeight() * 0.5f});
+	reticle_.SetCenter({ winApp->GetClientWidth() * 0.5f, winApp->GetClientHeight() * 0.5f });
 	reticle_.Initialize();
 
 	// ---- カメラの追従対象。チュートリアルは最初からボスにロックオンしておく（Q で切り替えられる） ----
@@ -140,7 +140,7 @@ void TutorialScene::Initialize() {
 		Math::Vector3 pos = player_->GetPlayerObject()->GetPosition();
 		pos.y -= kPlayerHalfHeight;
 		return pos;
-	});
+		});
 	camera_->AddTarget("boss", [this] { return boss_->GetObject3d()->GetPosition(); });
 	camera_->SetTarget("player", 0.0f);
 	camera_->SetViewMode(TuboEngine::UniversalCamera::ViewMode::Behind, 0.0f);
@@ -235,7 +235,7 @@ void TutorialScene::UpdateCharacters(float dt) {
 	}
 
 	const PlayerEnergyData& energy = player_->GetEnergyOutput()->GetEnergyData();
-	EquipmentManager::GetInstance()->Update(energy, playerObject->GetPosition());
+	EquipmentManager::GetInstance()->Update(energy, playerObject->GetTransform());
 
 	// ---- ボス ----
 	Math::Vector3 playerFoot = playerObject->GetPosition();
@@ -247,7 +247,7 @@ void TutorialScene::UpdateCharacters(float dt) {
 	camera_->Update(dt);
 
 	// ---- レティクル（出力の調整のステップで配分を確認できるように、ゲージも出す） ----
-	reticle_.SetOutputs({energy.fight, energy.beam, energy.shield, energy.booster});
+	reticle_.SetOutputs({ energy.fight, energy.beam, energy.shield, energy.booster });
 	if (camera_->IsLockedOn()) {
 		Math::Vector3 aim = boss_->GetObject3d()->GetPosition();
 		aim.y += lockOnAimHeight_;
@@ -258,7 +258,7 @@ void TutorialScene::UpdateCharacters(float dt) {
 	reticle_.Update(dt);
 
 	terrain_->Update();
-	DrawStageCircle(stageRadius_, {0.6f, 0.6f, 0.6f, 1.0f});
+	DrawStageCircle(stageRadius_, { 0.6f, 0.6f, 0.6f, 1.0f });
 }
 
 void TutorialScene::ClampPlayerToStage() {
@@ -331,7 +331,7 @@ void TutorialScene::UpdateStepProgress() {
 	// 出力の調整：ステップが始まったときの配分から、4 部位をどれだけ変えたか
 	const PlayerEnergyData& now = player_->GetEnergyOutput()->GetEnergyData();
 	energyChanged_ = std::abs(now.shield - energyAtStepStart_.shield) + std::abs(now.fight - energyAtStepStart_.fight) +
-	                 std::abs(now.beam - energyAtStepStart_.beam) + std::abs(now.booster - energyAtStepStart_.booster);
+		std::abs(now.beam - energyAtStepStart_.beam) + std::abs(now.booster - energyAtStepStart_.booster);
 }
 
 bool TutorialScene::IsStepCompleted(int step) const {
@@ -393,7 +393,7 @@ void TutorialScene::RefreshTextRefs() {
 			ref.baseColor = ref.text->GetColor();
 		}
 		return ref;
-	};
+		};
 	for (int i = 0; i < kStepCount; ++i) {
 		stepTitles_[i] = fetch(std::string("step_") + kStepIds[i] + "_title");
 		stepBodies_[i] = fetch(std::string("step_") + kStepIds[i] + "_body");
@@ -416,7 +416,7 @@ void TutorialScene::UpdateTextVisual() {
 		Math::Vector4 color = ref.baseColor;
 		color.w = visible ? ref.baseColor.w * alpha : 0.0f;
 		ref.text->SetColor(color);
-	};
+		};
 
 	const bool complete = step_ >= kStepCount;
 	for (int i = 0; i < kStepCount; ++i) {
@@ -462,7 +462,7 @@ void TutorialScene::ParticleDraw() {
 void TutorialScene::ImGuiDraw() {
 #ifdef USE_IMGUI
 	if (ImGui::Begin("Tutorial")) {
-		static const char* kStepNames[] = {"1. 移動", "2. 近距離攻撃", "3. 遠距離攻撃", "4. 出力の調整", "5. シールドで防御", "6. 弱点を攻撃", "完了"};
+		static const char* kStepNames[] = { "1. 移動", "2. 近距離攻撃", "3. 遠距離攻撃", "4. 出力の調整", "5. シールドで防御", "6. 弱点を攻撃", "完了" };
 		ImGui::Text("Step : %s", kStepNames[step_]);
 		switch (step_) {
 		case kStepMove:
