@@ -351,6 +351,15 @@ void GameScene::Update() {
 	playerTransform.translate = player_->GetPlayerObject()->GetPosition();
 	playerTransform.rotate = player_->GetPlayerObject()->GetRotation();
 	playerTransform.scale = player_->GetPlayerObject()->GetScale();
+	// 遠距離ビーム：機体の砲口からボスの背中のコアへ
+	if (AttackRanged* ranged = EquipmentManager::GetInstance()->GetAttackRanged()) {
+		ranged->SetTarget(boss_->GetModelNodePosition("Core", {0.0f, 4.0f, -1.45f}));
+		if (playerMech_.IsLoaded()) {
+			ranged->SetMuzzle(playerMech_.GetModel().GetNodeWorldPosition("FarMuzzle"));
+		} else {
+			ranged->ClearMuzzle();
+		}
+	}
 	// シールドはプレイヤーの位置が決まった後に追従させる。耐久値はシールド配分で決まる
 	EquipmentManager::GetInstance()->Update(energyData, playerTransform);
 
@@ -361,6 +370,24 @@ void GameScene::Update() {
 	boss_->SetTarget(playerFoot, playerRadius_);
 	if (player_->GetState() == PlayerState::Alive) {
 		boss_->Update(dt); // 攻撃範囲のラインもここで描かれる
+	}
+
+	// ---- 遠距離ビームの当たり判定（ボスの胴体・背中のコア）----
+	//   正面から撃つと胴体の装甲で弾かれ（効かない）、背後から撃つとコアに当たる（効く・のけぞる）。1 発で 1 回だけ
+	if (AttackRanged* ranged = EquipmentManager::GetInstance()->GetAttackRanged(); ranged->IsBeamActive()) {
+		const Math::Vector3 start = ranged->GetBeamStart();
+		const Math::Vector3 end = ranged->GetBeamEnd();
+		const Boss::RayHit hit = boss_->RaycastHurt(start, end);
+		if (hit.IsHit()) {
+			ranged->SetBeamEnd(hit.point); // ビームは当たった所で止める
+			const Math::Vector3 direction = { end.x - start.x, end.y - start.y, end.z - start.z };
+			boss_->SetBeamContact(hit, direction);
+			if (ranged->ConsumeHit()) {
+				// ダメージはコアに当たったときだけ。胴体（正面）は装甲で弾かれて効かない
+				const float damage = hit.part == Boss::HurtPart::Core ? ranged->GetEffectiveMaxDamage() * boss_->GetFarAttackBonus() : 0.0f;
+				boss_->ReceiveHit(damage, hit, direction);
+			}
+		}
 	}
 
 	// カメラはキャラクターを動かした後、カメラに依存する描画物の更新前に更新する
@@ -553,6 +580,7 @@ void GameScene::SpriteDraw() {
 void GameScene::ParticleDraw() {
 	boss_->DrawEffects(); // ボスの攻撃のエフェクト（危険範囲・ビーム・弾など）
 	booster_->DrawParticles();
+	EquipmentManager::GetInstance()->DrawEffects(); // 遠距離ビーム（光の帯）
 }
 
 // =============================================================================

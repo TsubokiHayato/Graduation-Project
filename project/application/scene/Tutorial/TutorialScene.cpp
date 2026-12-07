@@ -236,6 +236,15 @@ void TutorialScene::UpdateCharacters(float dt) {
 	}
 
 	const PlayerEnergyData& energy = player_->GetEnergyOutput()->GetEnergyData();
+	// 遠距離ビーム：機体の砲口からボスの背中のコアへ
+	if (AttackRanged* ranged = EquipmentManager::GetInstance()->GetAttackRanged()) {
+		ranged->SetTarget(boss_->GetModelNodePosition("Core", {0.0f, 4.0f, -1.45f}));
+		if (playerMech_.IsLoaded()) {
+			ranged->SetMuzzle(playerMech_.GetModel().GetNodeWorldPosition("FarMuzzle"));
+		} else {
+			ranged->ClearMuzzle();
+		}
+	}
 	EquipmentManager::GetInstance()->Update(energy, playerObject->GetTransform());
 
 	// ---- ボス ----
@@ -244,6 +253,29 @@ void TutorialScene::UpdateCharacters(float dt) {
 	boss_->SetStageRadius(stageRadius_);
 	boss_->SetTarget(playerFoot, playerRadius_);
 	boss_->Update(dt);
+
+	// ---- 遠距離ビームの当たり判定（ボスの胴体・背中のコア）----
+	//   正面から撃つと胴体の装甲で弾かれ（効かない）、背後から撃つとコアに当たる（効く・のけぞる）。1 発で 1 回だけ
+	if (AttackRanged* ranged = EquipmentManager::GetInstance()->GetAttackRanged(); ranged->IsBeamActive()) {
+		const Math::Vector3 start = ranged->GetBeamStart();
+		const Math::Vector3 end = ranged->GetBeamEnd();
+		const Boss::RayHit hit = boss_->RaycastHurt(start, end);
+		if (hit.IsHit()) {
+			ranged->SetBeamEnd(hit.point); // ビームは当たった所で止める
+			const Math::Vector3 direction = { end.x - start.x, end.y - start.y, end.z - start.z };
+			boss_->SetBeamContact(hit, direction);
+			if (ranged->ConsumeHit()) {
+				// ダメージはコアに当たったときだけ。胴体（正面）は装甲で弾かれて効かない
+				const float damage = hit.part == Boss::HurtPart::Core ? ranged->GetEffectiveMaxDamage() * boss_->GetFarAttackBonus() : 0.0f;
+				boss_->ReceiveHit(damage, hit, direction);
+				// チュートリアルの達成判定
+				rangedHit_ = true;
+				if (hit.part == Boss::HurtPart::Core && boss_->IsRecovering()) {
+					coreHitInRecovery_ = true;
+				}
+			}
+		}
+	}
 
 	camera_->Update(dt);
 
@@ -321,6 +353,8 @@ void TutorialScene::EnterStep(int step) {
 	energyAtStepStart_ = player_->GetEnergyOutput()->GetEnergyData();
 	energyChanged_ = 0.0f;
 	shieldGuarded_ = false;
+	rangedHit_ = false;
+	coreHitInRecovery_ = false;
 	bossIdleTimer_ = 0.0f;
 
 	// 防御・弱点のステップ以外では、ボスは攻撃しない（出している攻撃も止めて待機に戻す）
@@ -330,7 +364,7 @@ void TutorialScene::EnterStep(int step) {
 }
 
 bool TutorialScene::HasRealCheck(int step) {
-	return step == kStepMove || step == kStepPowerLever || step == kStepShieldGuard;
+	return step == kStepMove || step == kStepRanged || step == kStepPowerLever || step == kStepShieldGuard || step == kStepCoreAttack;
 }
 
 void TutorialScene::UpdateStepProgress() {
@@ -357,8 +391,8 @@ bool TutorialScene::IsStepCompleted(int step) const {
 		// 案：近距離攻撃がボスに当たった（弾かれてもよい）
 		return false;
 	case kStepRanged:
-		// 案：遠距離攻撃がボスに当たった
-		return false;
+		// 遠距離攻撃（ビーム）がボスに当たった
+		return rangedHit_;
 	case kStepPowerLever:
 		// 出力の配分を一定以上変えた
 		return energyChanged_ >= kEnergyChangeGoal;
@@ -366,8 +400,8 @@ bool TutorialScene::IsStepCompleted(int step) const {
 		// 全方位爆撃をシールドだけで受けきり、ボスが硬直に入った（そのまま弱点のステップへつなげる）
 		return shieldGuarded_ && boss_->IsRecovering();
 	case kStepCoreAttack:
-		// 案：ボスの硬直中に、背中のコアへ攻撃が当たった
-		return false;
+		// ボスの硬直中に、背中のコアへビームが当たった
+		return coreHitInRecovery_;
 	default:
 		return false;
 	}
@@ -467,6 +501,7 @@ void TutorialScene::SpriteDraw() {
 void TutorialScene::ParticleDraw() {
 	boss_->DrawEffects(); // ボスの攻撃のエフェクト（危険範囲・ビーム・弾など）
 	booster_->DrawParticles();
+	EquipmentManager::GetInstance()->DrawEffects(); // 遠距離ビーム（光の帯）
 }
 
 // =============================================================================
@@ -487,9 +522,13 @@ void TutorialScene::ImGuiDraw() {
 		case kStepShieldGuard:
 			ImGui::Text("シールドで受けきった : %s", shieldGuarded_ ? "YES（硬直に入ったら次へ）" : "NO");
 			break;
-		case kStepMelee:
 		case kStepRanged:
+			ImGui::Text("ビームが当たった : %s", rangedHit_ ? "YES" : "NO");
+			break;
 		case kStepCoreAttack:
+			ImGui::Text("硬直中にコアへ当たった : %s", coreHitInRecovery_ ? "YES" : "NO");
+			break;
+		case kStepMelee:
 			ImGui::TextDisabled("達成の判定は仮：Enter キーで次へ");
 			break;
 		default:

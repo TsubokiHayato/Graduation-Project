@@ -2,6 +2,7 @@
 #include "Object3d.h"
 #include "Vector3.h"
 #include "Vector4.h"
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -39,6 +40,20 @@ public:
 
 	// 攻撃の種類（RequestAttack で指定する）
 	enum class AttackType { OmniBomb, LockOnBeam, Barrage, Sweep };
+
+	// 自機の攻撃が当たる部位（くらい判定）
+	//   Body：胴体（縦のカプセル）。正面から撃つとコアの手前でここに当たる
+	//   Core：背中のコア（球）。背後から撃つとここに当たる（弱点）
+	enum class HurtPart { None, Body, Core };
+
+	// 線分（ビームなど）がボスに当たった結果
+	struct RayHit {
+		HurtPart part = HurtPart::None;
+		TuboEngine::Math::Vector3 point{}; // 最初に当たった位置
+		TuboEngine::Math::Vector3 normal{}; // 当たった面の向き（外向き、長さ 1。弾いた火花の向き）
+		float distance = 0.0f;              // 線分の始点から当たった位置までの距離
+		bool IsHit() const { return part != HurtPart::None; }
+	};
 
 public:
 
@@ -133,6 +148,20 @@ public:
 	// 自機の方へ向きを変える。旋回速度の上限より速くは回らない
 	void TurnTowardTarget(float deltaTime);
 
+	// ---- 自機の攻撃を受ける ----
+
+	// 線分 start → end が最初に当たる部位（胴体かコア）。当たらなければ part = None
+	RayHit RaycastHurt(const TuboEngine::Math::Vector3& start, const TuboEngine::Math::Vector3& end) const;
+
+	// 攻撃が当たった。direction は攻撃の進む向き。HP はまだ無いので damage は ImGui の表示だけ
+	//   Core：効いた。白く光る・攻撃の向きへのけぞって揺れる・火花・コアが強く光る
+	//   Body：装甲で弾いた（効いていない）。のけぞらず、装甲が青白くきらめき、火花が反射の向きへ散り、目が光ってにらむ
+	void ReceiveHit(float damage, const RayHit& hit, const TuboEngine::Math::Vector3& direction);
+
+	// ビームが当たり続けている位置（当たっている間、Update の後に毎フレーム呼ぶ）。direction はビームの進む向き
+	//   Core：当たっている所が赤く光って火花。Body：弾かれたビームの筋と青白い火花が反射の向きへ散る
+	void SetBeamContact(const RayHit& hit, const TuboEngine::Math::Vector3& direction);
+
 	void NotifyHitTarget(float damage) {
 		if (onHit_) {
 			onHit_(damage);
@@ -175,6 +204,23 @@ private:
 
 	// 機体モデル：攻撃の段階に合わせてアニメーションを選び、位置・向き・色を反映する
 	void UpdateModel(float deltaTime);
+
+	// 被弾のリアクション（揺れ・光・火花）を進める
+	void UpdateHitReaction(float deltaTime);
+
+	// 被弾の火花・光を積む（DrawEffects から）
+	void DrawHitFx();
+
+	// 火花を出す
+	//   direction の向きへ、spread のばらつき（0 でまっすぐ）と upBias の上向きを足して飛ばす
+	void SpawnSparks(const TuboEngine::Math::Vector3& point, const TuboEngine::Math::Vector3& direction, int count, float speedScale, bool core,
+	                 float spread, float upBias);
+
+	// 被弾の色（コアの白い光・装甲のきらめき）を base に掛ける
+	TuboEngine::Math::Vector4 ApplyHitTint(const TuboEngine::Math::Vector4& base) const;
+
+	// 弾いた向き（direction を当たった面で反射。長さ 1）
+	static TuboEngine::Math::Vector3 Reflect(const TuboEngine::Math::Vector3& direction, const TuboEngine::Math::Vector3& normal);
 
 private:
 
@@ -247,6 +293,88 @@ private:
 	bool dePaused_ = false;
 
 	bool deDrawLines_ = false; // 判定の範囲をラインで出す（デバッグ用）
+
+	// ---- くらい判定（自機の攻撃が当たる形）----
+	struct HurtParams {
+		float bodyRadius = 1.4f;     // 胴体のカプセルの太さ（Body ノードを通る縦の軸から）
+		float bodyBottom = -0.4f;    // カプセルの下端（Body ノードからの高さ）
+		float bodyTop = 3.0f;        // カプセルの上端（Body ノードからの高さ。頭まで）
+		float coreRadius = 0.8f;     // 背中のコアの球の大きさ
+	};
+	HurtParams hurt_{};
+
+	// ---- 被弾のリアクション ----
+	struct HitReactionParams {
+		float flashTime = 0.15f;                                        // 白く光る時間（秒）
+		TuboEngine::Math::Vector4 flashColor = {2.2f, 2.0f, 1.8f, 1.0f}; // 光ったときの色（白より明るく）
+		float shakeTime = 0.35f;                                        // 揺れる時間
+		float shakeAmount = 0.12f;                                      // 揺れの大きさ（m）
+		float shakeFreq = 38.0f;                                        // 揺れの速さ
+		float knockback = 0.35f;                                        // のけぞる距離（攻撃の向きへ。m）
+		float coreScale = 1.8f;                                         // コアに当たったときの揺れ・のけぞり・火花の倍率
+		float coreGlowPeak = 5.0f;                                      // コアに当たったときのコアの明るさ
+		float coreGlowTime = 0.6f;                                      // コアの光が戻るまで
+		int sparkCount = 10;                                            // 当たった瞬間の火花の数（コアは coreScale 倍）
+		float sparkSpeed = 9.0f;                                        // 火花の速さ（m/秒）
+		float sparkLife = 0.4f;                                         // 火花の寿命
+		float sparkGravity = 14.0f;
+		float sparkLength = 0.35f;                                      // 火花の筋の長さ（速さ 1 m/秒あたり × この秒数）
+		float impactRadius = 1.6f;                                      // 当たった瞬間の光の玉の大きさ
+		float impactTime = 0.18f;
+		float contactRadius = 0.7f;                                     // 当たり続けている所の光
+		float contactSparkRate = 30.0f;                                 // 当たり続けている所の火花（個/秒）
+
+		// ---- 装甲で弾いた（胴体に当たった。効いていない）----
+		float glintTime = 0.1f;                                         // 装甲がきらめく時間
+		TuboEngine::Math::Vector4 glintColor = {1.1f, 1.25f, 1.5f, 1.0f}; // きらめく色（青白く、少しだけ）
+		float eyeGlow = 2.5f;                                           // 目が光ってにらむ明るさ（上乗せ）
+		float eyeTime = 0.6f;                                           // 目の光が戻るまで
+		int deflectSparkCount = 16;                                     // 弾いた瞬間の火花の数
+		float deflectSparkSpeed = 1.5f;                                 // 弾いた火花の速さ（sparkSpeed の倍率）
+		float deflectSpread = 0.45f;                                    // 弾いた火花のばらつき（反射の向きのまわり）
+		int deflectStrands = 3;                                         // 当たり続けている間の、弾かれたビームの筋の数
+		float deflectStrandLength = 2.5f;                               // 弾かれたビームの筋の長さ
+		float deflectStrandWidth = 0.12f;
+	};
+	HitReactionParams react_{};
+
+	float flashTimer_ = 0.0f;
+	float shakeTimer_ = 0.0f;
+	float shakeStrength_ = 1.0f;                                         // 今の揺れの倍率（コアなら coreScale）
+	float coreGlowTimer_ = 0.0f;
+	float glintTimer_ = 0.0f;                                            // 装甲のきらめき（弾いた）
+	float eyeTimer_ = 0.0f;                                              // 目が光ってにらむ（弾いた）
+	TuboEngine::Math::Vector3 knockDir_ = {0.0f, 0.0f, 0.0f};
+	TuboEngine::Math::Vector3 reactOffset_ = {0.0f, 0.0f, 0.0f};        // 揺れ・のけぞりで機体をずらす量
+
+	struct Spark {
+		TuboEngine::Math::Vector3 position;
+		TuboEngine::Math::Vector3 velocity;
+		float life;
+		float maxLife;
+		bool core;
+	};
+	std::vector<Spark> sparks_;
+	struct Impact {
+		TuboEngine::Math::Vector3 position;
+		float time;
+		bool core;
+	};
+	std::vector<Impact> impacts_;
+	bool hasContact_ = false;                                            // 今フレーム、ビームが当たり続けている
+	TuboEngine::Math::Vector3 contactPoint_ = {0.0f, 0.0f, 0.0f};
+	HurtPart contactPart_ = HurtPart::None;
+	TuboEngine::Math::Vector3 contactReflect_ = {0.0f, 1.0f, 0.0f};    // 胴体で弾かれたビームの向き
+	float contactSparkAccum_ = 0.0f;
+	uint32_t randomState_ = 0x9E3779B9u;                                 // 火花の向きの乱数
+
+	// 被弾の記録（ImGui。HP ができるまでの確認用）
+	int deHitCount_ = 0;
+	int deCoreHitCount_ = 0;
+	int deDeflectCount_ = 0;
+	float deDamageTotal_ = 0.0f;
+	float deLastDamage_ = 0.0f;
+	bool deDrawHurt_ = false; // くらい判定の形をラインで出す
 
 	// 攻撃のエフェクト
 	std::unique_ptr<BossFxRenderer> fx_;
