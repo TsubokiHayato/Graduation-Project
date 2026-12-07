@@ -7,7 +7,7 @@
 #include "PlayerEnergyOutput.h"
 #include "PlayerMovement.h"
 #include "PlayerHP.h"
-
+#include "HPGauge.h"
 // =========================================
 // プレイヤ―要素をまとめたクラス
 // =========================================
@@ -16,11 +16,18 @@ public:
     // 初期化処理
     void Initialize(TuboEngine::Camera* camera);
     // 更新処理
-    void Update();
+    void Update(float deltaTime);
     // 描画処理
     void Draw();
+
+    // UI描画処理
+    void DrawUI();
+
     // ImGui
     void DrawImGui();
+
+    // HPゲージのImGui
+    void DrawImGuiHPGauge();
     // ダメージを受ける（無敵中・死亡中は無視。HP が 0 になると Dead になる）
     void TakeDamage(float damage) { hp_->TakeDamage(damage, data_.state); }
 private:
@@ -36,6 +43,9 @@ private:
     std::unique_ptr <PlayerMovement> movement_;
     // HP関連クラス
     std::unique_ptr <PlayerHP> hp_;
+
+    // HPゲージ
+    std::unique_ptr<HPGauge> hpGauge_;
 
 public:
     // プレイヤー本体取得

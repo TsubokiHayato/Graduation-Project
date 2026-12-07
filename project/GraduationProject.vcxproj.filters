@@ -173,7 +173,7 @@
     <ClCompile Include="application\Player\Equipment\Shield\ShieldEffect.cpp">
       <Filter>application\Player\Equipment\Shield</Filter>
     </ClCompile>
-    <ClCompile Include="BossHPGauge.cpp" />
+    <ClCompile Include="HPGauge.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="FadeScreen.h" />
@@ -312,6 +312,6 @@
     <ClInclude Include="application\Player\TransformJson.h">
       <Filter>application\Player</Filter>
     </ClInclude>
-    <ClInclude Include="BossHPGauge.h" />
+    <ClInclude Include="HPGauge.h" />
   </ItemGroup>
 </Project>

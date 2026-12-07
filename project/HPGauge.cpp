@@ -1,4 +1,4 @@
-#include "BossHPGauge.h"
+#include "HPGauge.h"
 #include "WinApp.h"
 #include <algorithm>
 #include "TextureManager.h"
@@ -10,7 +10,9 @@
 using namespace TuboEngine;
 
 // 初期化
-void BossHPGauge::Initialize() {
+void HPGauge::Initialize(const Config& config) {
+    // 初期化設定を保持
+    config_ = config;
 
     // コード上の初期値を設定
     ResetParameters();
@@ -26,20 +28,20 @@ void BossHPGauge::Initialize() {
     }
     // 破損テクスチャの事前読み込み
     TextureManager::GetInstance()->LoadTexture(
-        kBrokenGlassTexture
+        config_.brokenGlassTexture.c_str()
     );
     for (auto& segment : segments_) {
 
         // ガラス管
         segment.glass = std::make_unique<Sprite>();
-        segment.glass->Initialize(kGlassTexture);
+        segment.glass->Initialize(config_.glassTexture);
         segment.glass->SetGetIsAdjustTextureSize(false);
         segment.glass->SetAnchorPoint({ 0.0f, 0.0f });
         segment.glass->SetSize(segmentSize_);
 
         // 内部のHP
         segment.hp = std::make_unique<Sprite>();
-        segment.hp->Initialize(kHpTexture);
+        segment.hp->Initialize(config_.hpTexture.c_str());
         // テクスチャの元サイズを保存
         segment.hpTextureSize = segment.hp->GetTextureSize();
 
@@ -51,7 +53,7 @@ void BossHPGauge::Initialize() {
         segment.damageTrail = std::make_unique<Sprite>();
 
         segment.damageTrail->Initialize(
-            kDamageTrailTexture
+            config.damageTrailTexture.c_str()
         );
 
         segment.trailTextureSize =
@@ -76,7 +78,7 @@ void BossHPGauge::Initialize() {
 }
 
 // 更新
-void BossHPGauge::Update(float hpRatio,float deltaTime) {
+void HPGauge::Update(float hpRatio,float deltaTime) {
 
     // HP割合を0.0～1.0に制限
     hpRatio = std::clamp(hpRatio, 0.0f, 1.0f);
@@ -146,10 +148,26 @@ void BossHPGauge::Update(float hpRatio,float deltaTime) {
         segmentSize_.x * kSegmentCount +
         segmentSpacing_ * (kSegmentCount - 1);
 
-    // 画面中央に配置
-    const float startX =
-        (screenWidth - totalWidth) * 0.5f;
+    // HPゲージの配置
+    float startX = 0.0f;
 
+    switch (config_.alignment) {
+
+    case Alignment::Left:
+
+        startX = marginSide_;
+        break;
+
+    case Alignment::Center:
+
+        startX = (screenWidth - totalWidth) * 0.5f;
+        break;
+
+    case Alignment::Right:
+
+        startX = screenWidth - totalWidth - marginSide_;
+        break;
+    }
     // HPをセグメント数に換算
     const float remainingSegments =
         hpRatio * static_cast<float>(kSegmentCount);
@@ -159,6 +177,15 @@ void BossHPGauge::Update(float hpRatio,float deltaTime) {
     for (int i = 0; i < kSegmentCount; ++i) {
 
         auto& segment = segments_[i];
+
+        const bool drainFromLeft =
+            config_.drainDirection ==
+            DrainDirection::LeftToRight;
+
+        // HP計算用のインデックス
+        const int fillIndex = drainFromLeft
+            ? kSegmentCount - 1 - i
+            : i;
 
         // セグメントの基準座標
         segment.basePosition = {
@@ -171,7 +198,8 @@ void BossHPGauge::Update(float hpRatio,float deltaTime) {
 
         // 現在の充填率
         segment.fillRatio = std::clamp(
-            remainingSegments - static_cast<float>(i),
+            remainingSegments -
+            static_cast<float>(fillIndex),
             0.0f,
             1.0f
         );
@@ -206,7 +234,8 @@ void BossHPGauge::Update(float hpRatio,float deltaTime) {
         // ゲージ全体の残像から
         // このセグメントの充填率を計算
         segment.trailFillRatio = std::clamp(
-            trailRemainingSegments - static_cast<float>(i),
+            trailRemainingSegments -
+            static_cast<float>(fillIndex),
             0.0f,
             1.0f
         );
@@ -227,7 +256,7 @@ void BossHPGauge::Update(float hpRatio,float deltaTime) {
 
                 // 破損テクスチャへ切り替え
                 segment.glass->SetTexture(
-                    kBrokenGlassTexture
+                    config_.brokenGlassTexture.c_str()
                 );
 
             }
@@ -235,7 +264,7 @@ void BossHPGauge::Update(float hpRatio,float deltaTime) {
 
                 // 正常テクスチャへ戻す
                 segment.glass->SetTexture(
-                    kGlassTexture
+                    config_.glassTexture.c_str()
                 );
             }
 
@@ -334,48 +363,29 @@ void BossHPGauge::Update(float hpRatio,float deltaTime) {
         // 内部のHP
         // =========================
 
-        segment.hp->SetPosition(drawPosition);
-        segment.hp->SetRotation(shakeRotation);
-        // 表示サイズを変更
-        segment.hp->SetSize({
-            segmentSize_.x * segment.fillRatio,
-            segmentSize_.y
-            });
+        UpdateFillSprite(
+            *segment.hp,
+            segment.hpTextureSize,
+            drawPosition,
+            shakeRotation,
+            segment.fillRatio
+        );
 
-        // テクスチャの切り出し範囲を変更
-        segment.hp->SetTextureSize({
-            segment.hpTextureSize.x * segment.fillRatio,
-            segment.hpTextureSize.y
-            });
-
-        segment.hp->Update();
         // =========================
         // ダメージ残像スプライト
         // =========================
 
-        segment.damageTrail->SetPosition(drawPosition);
-
-        segment.damageTrail->SetRotation(shakeRotation);
-
-        // 表示サイズ
-        segment.damageTrail->SetSize({
-            segmentSize_.x * segment.trailFillRatio,
-            segmentSize_.y
-            });
-
-        // テクスチャ切り出し範囲
-        segment.damageTrail->SetTextureSize({
-            segment.trailTextureSize.x *
-                segment.trailFillRatio,
-
-            segment.trailTextureSize.y
-            });
-
-        segment.damageTrail->Update();
+        UpdateFillSprite(
+            *segment.damageTrail,
+            segment.trailTextureSize,
+            drawPosition,
+            shakeRotation,
+            segment.trailFillRatio
+        );
     }
 }
 // 描画
-void BossHPGauge::Draw() {
+void HPGauge::Draw() {
 
     for (auto& segment : segments_) {
 
@@ -397,7 +407,7 @@ void BossHPGauge::Draw() {
     }
 }
 
-void BossHPGauge::DrawImGui() {
+void HPGauge::DrawImGui() {
 
 #ifdef USE_IMGUI
     // =========================
@@ -427,7 +437,7 @@ void BossHPGauge::DrawImGui() {
         );
     }
 
-    ImGui::TextDisabled("%s", kJsonPath);
+    ImGui::TextDisabled("%s", config_.jsonPath.c_str());
 
     ImGui::Separator();
 
@@ -604,12 +614,12 @@ void BossHPGauge::DrawImGui() {
 #endif
 }
 
-bool BossHPGauge::LoadData() {
+bool HPGauge::LoadData() {
 
     JsonManager::Json file;
 
     const bool loaded =
-        JsonManager::Load(kJsonPath, file, false)
+        JsonManager::Load(config_.jsonPath.c_str(), file, false)
         && file.is_object();
 
     // ファイルがない場合
@@ -645,7 +655,7 @@ bool BossHPGauge::LoadData() {
 
     return true;
 }
-bool BossHPGauge::SaveData() {
+bool HPGauge::SaveData() {
 
     JsonManager::Json file;
 
@@ -678,7 +688,7 @@ bool BossHPGauge::SaveData() {
     roundFloats(roundFloats, file);
 
     const bool saved =
-        JsonManager::Save(kJsonPath, file);
+        JsonManager::Save(config_.jsonPath.c_str(), file);
 
     deDataMessage_ = saved
         ? "Saved successfully."
@@ -686,7 +696,7 @@ bool BossHPGauge::SaveData() {
 
     return saved;
 }
-void BossHPGauge::ResetDataToDefault() {
+void HPGauge::ResetDataToDefault() {
 
     ResetParameters();
 
@@ -694,7 +704,60 @@ void BossHPGauge::ResetDataToDefault() {
 
     deDataMessage_ = "Reset to default.";
 }
-JsonManager::Json BossHPGauge::BuildJson() const {
+void HPGauge::UpdateFillSprite(TuboEngine::Sprite& sprite, const TuboEngine::Math::Vector2& textureSize, const TuboEngine::Math::Vector2& drawPosition, float rotation, float fillRatio)
+{
+    fillRatio = std::clamp(
+        fillRatio, 0.0f, 1.0f
+    );
+
+    const bool drainFromLeft =
+        config_.drainDirection ==
+        DrainDirection::LeftToRight;
+
+    // 表示する横幅
+    const float fillWidth =
+        segmentSize_.x * fillRatio;
+
+    // 左側から削る場合のオフセット
+    const float offsetX = drainFromLeft
+        ? segmentSize_.x - fillWidth
+        : 0.0f;
+
+    // テクスチャの切り出し開始位置
+    const float textureOffsetX = drainFromLeft
+        ? textureSize.x * (1.0f - fillRatio)
+        : 0.0f;
+
+    // ガラス管の回転に合わせて座標を補正
+    const Math::Vector2 position = {
+        drawPosition.x + offsetX * std::cos(rotation),
+        drawPosition.y + offsetX * std::sin(rotation)
+    };
+
+    sprite.SetPosition(position);
+    sprite.SetRotation(rotation);
+
+    // 表示サイズ
+    sprite.SetSize({
+        fillWidth,
+        segmentSize_.y
+        });
+
+    // テクスチャの切り出し開始位置
+    sprite.SetTextureLeftTop({
+        textureOffsetX,
+        0.0f
+        });
+
+    // テクスチャの切り出しサイズ
+    sprite.SetTextureSize({
+        textureSize.x * fillRatio,
+        textureSize.y
+        });
+
+    sprite.Update();
+}
+JsonManager::Json HPGauge::BuildJson() const {
 
     // 揺れパラメータの変換
     auto buildShakeJson = [](const HitEffectParams& params) {
@@ -734,7 +797,7 @@ JsonManager::Json BossHPGauge::BuildJson() const {
 
     return json;
 }
-void BossHPGauge::ApplyJson(
+void HPGauge::ApplyJson(
     const JsonManager::Json& json
 ) {
 
@@ -871,13 +934,13 @@ void BossHPGauge::ApplyJson(
         );
     }
 }
-void BossHPGauge::ResetParameters() {
+void HPGauge::ResetParameters() {
 
     // レイアウト
     segmentSize_ = { 80.0f, 40.0f };
     segmentSpacing_ = 0.0f;
     marginTop_ = 25.0f;
-
+    marginSide_ = 24.0f; // 追加
     // 通常被弾
     damageEffect_ = {
         0.15f,

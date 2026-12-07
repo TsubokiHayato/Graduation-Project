@@ -247,7 +247,7 @@ void TutorialScene::UpdateCharacters(float dt) {
 			ranged->ClearMuzzle();
 		}
 	}
-	EquipmentManager::GetInstance()->Update(energy, playerObject->GetTransform());
+	//EquipmentManager::GetInstance()->Update(energy, playerObject->GetTransform());
 
 	// ---- ボス ----
 	Math::Vector3 playerFoot = playerObject->GetPosition();

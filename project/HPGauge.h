@@ -7,10 +7,45 @@
 #include "TextureManager.h"
 #include "JsonManager.h"
 #include <string>
-class BossHPGauge {
+
+class HPGauge {
 public:
+
+    // ゲージの配置
+    enum class Alignment {
+        Left,
+        Center,
+        Right
+    };
+
+    // HPの減少方向
+    enum class DrainDirection {
+        LeftToRight,
+        RightToLeft
+    };
+
+    // 初期化時の設定
+    struct Config {
+
+        // 配置
+        Alignment alignment = Alignment::Center;
+
+        // HPの減少方向
+        DrainDirection drainDirection =
+            DrainDirection::RightToLeft;
+
+        // テクスチャ
+        std::string glassTexture;
+        std::string brokenGlassTexture;
+        std::string hpTexture;
+        std::string damageTrailTexture;
+
+        // JSON保存先
+        std::string jsonPath;
+    };
+
     // 初期化
-    void Initialize();
+    void Initialize(const Config& config);
 
     // 更新
     void Update(float hpRatio, float deltaTime);
@@ -30,11 +65,16 @@ public:
     // 初期値に戻す
     void ResetDataToDefault();
 
-private:
-    // JSONファイルのパス
-    static constexpr const char* kJsonPath =
-        "Resources/BossHPGauge.json";
+    // 充填率に応じてスプライトを更新
+    void UpdateFillSprite(
+        TuboEngine::Sprite& sprite,
+        const TuboEngine::Math::Vector2& textureSize,
+        const TuboEngine::Math::Vector2& drawPosition,
+        float rotation,
+        float fillRatio
+    );
 
+private:
     // JSONの生成
     TuboEngine::JsonManager::Json BuildJson() const;
 
@@ -112,19 +152,6 @@ private:
     // 画面上端からの距離
     float marginTop_{};
 
-    // テクスチャパス
-    static constexpr const char* kGlassTexture =
-        "BossHP/Bar.png";
-
-    static constexpr const char* kBrokenGlassTexture =
-        "BossHP/BrokenBar.png";
-
-    static constexpr const char* kHpTexture =
-        "BossHP/HP.png";
-
-    // ダメージ残像用テクスチャ
-    static constexpr const char* kDamageTrailTexture =
-        "BossHP/HPWhite.png";
 
     // 被弾演出のパラメータ
     struct HitEffectParams {
@@ -158,4 +185,10 @@ private:
 
     // 残像の補間時間
     float trailDuration_{};
+
+    // 初期化設定
+    Config config_;
+
+    // 画面左右端からの余白
+    float marginSide_{};
 };
