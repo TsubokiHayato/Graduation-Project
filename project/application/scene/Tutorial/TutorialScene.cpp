@@ -1,4 +1,5 @@
 #include "TutorialScene.h"
+#include "Player/MeleeFeature.h"
 #include "GameScenes.h"
 #include "GameTime.h"
 #include "Input.h"
@@ -176,7 +177,7 @@ void TutorialScene::Update() {
 		if (step_ < kStepCount) {
 			// 達成したら次へ。Enter キーはどのステップでも「次へ」（仮）
 			if (IsStepCompleted(step_) || Input::GetInstance()->TriggerKey(DIK_RETURN)) {
-				EnterStep(step_ + 1);
+				EnterStep(NextStep(step_, +1));
 			}
 		} else if (stepTimer_ >= kTextFadeTime && TriggerDecide()) {
 			// 完了の表示中に決定でタイトルへ
@@ -298,7 +299,19 @@ void TutorialScene::OnBossHit(float damage) {
 // =============================================================================
 //  進行
 // =============================================================================
+int TutorialScene::NextStep(int step, int direction) {
+	int next = step + direction;
+	// 近距離攻撃を止めている間は、そのステップを飛ばす（MeleeFeature.h）
+	if (next == kStepMelee && !kMeleeEnabled) {
+		next += direction;
+	}
+	return std::clamp(next, 0, static_cast<int>(kStepComplete));
+}
+
 void TutorialScene::EnterStep(int step) {
+	if (step == kStepMelee && !kMeleeEnabled) {
+		step = kStepRanged;
+	}
 	step_ = std::clamp(step, 0, static_cast<int>(kStepComplete));
 	stepTimer_ = 0.0f;
 
@@ -483,11 +496,11 @@ void TutorialScene::ImGuiDraw() {
 			break;
 		}
 		if (ImGui::Button("< 前へ") && step_ > 0) {
-			EnterStep(step_ - 1);
+			EnterStep(NextStep(step_, -1));
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("次へ >") && step_ < kStepCount) {
-			EnterStep(step_ + 1);
+			EnterStep(NextStep(step_, +1));
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("最初から")) {

@@ -52,7 +52,7 @@
       "relativeGap": 8.0,
       "relativeTo": "",
       "scale": 1.0,
-      "text": "STEP 1 / 6　移動",
+      "text": "STEP 1 / 5　移動",
       "verticalAlign": 0
     },
     {
@@ -160,7 +160,7 @@
       "relativeGap": 8.0,
       "relativeTo": "",
       "scale": 1.0,
-      "text": "STEP 3 / 6　遠距離攻撃",
+      "text": "STEP 2 / 5　遠距離攻撃",
       "verticalAlign": 0
     },
     {
@@ -214,7 +214,7 @@
       "relativeGap": 8.0,
       "relativeTo": "",
       "scale": 1.0,
-      "text": "STEP 4 / 6　出力の調整",
+      "text": "STEP 3 / 5　出力の調整",
       "verticalAlign": 0
     },
     {
@@ -241,7 +241,7 @@
       "relativeGap": 14.0,
       "relativeTo": "",
       "scale": 1.0,
-      "text": "レバーで4つの部位に出力を振り分けよう\nシールド・近距離・遠距離・ブースターの合計は100%",
+      "text": "レバーで3つの部位に出力を振り分けよう\nシールド・遠距離・ブースターの合計は100%",
       "verticalAlign": 0
     },
     {
@@ -268,7 +268,7 @@
       "relativeGap": 8.0,
       "relativeTo": "",
       "scale": 1.0,
-      "text": "STEP 5 / 6　シールドで防御",
+      "text": "STEP 4 / 5　シールドで防御",
       "verticalAlign": 0
     },
     {
@@ -322,7 +322,7 @@
       "relativeGap": 8.0,
       "relativeTo": "",
       "scale": 1.0,
-      "text": "STEP 6 / 6　弱点を攻撃",
+      "text": "STEP 5 / 5　弱点を攻撃",
       "verticalAlign": 0
     },
     {

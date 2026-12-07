@@ -263,6 +263,9 @@
     <ClInclude Include="application\Player\PlayerEnergyOutput.h">
       <Filter>application\Player</Filter>
     </ClInclude>
+    <ClInclude Include="application\Player\MeleeFeature.h">
+      <Filter>application\Player</Filter>
+    </ClInclude>
     <ClInclude Include="application\Player\PlayerHP.h">
       <Filter>application\Player</Filter>
     </ClInclude>

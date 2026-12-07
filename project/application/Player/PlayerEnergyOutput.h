@@ -20,6 +20,8 @@ private:
     //   何も押していないときは全部位が neutral へ returnRate で戻る。配分 ＝ 各値 ÷ 合計
     //   最初にキーを押すまでは何もしない（JSON / ImGui で決めた配分のまま）
     void ApplyKeyHoldInput();
+    // 近距離攻撃を止めている間（MeleeFeature.h）、近距離の出力を 0 にして残りの 3 部位へ割合どおりに配り直す
+    void RemoveMeleeOutput();
 
     // プレイヤーのエネルギーデータ
     PlayerEnergyData energyData_{};

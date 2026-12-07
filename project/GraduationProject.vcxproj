@@ -189,6 +189,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\Player\PlayerData.h" />
     <ClInclude Include="application\Player\PlayerDataJson.h" />
     <ClInclude Include="application\Player\PlayerEnergyOutput.h" />
+    <ClInclude Include="application\Player\MeleeFeature.h" />
     <ClInclude Include="application\Player\PlayerHP.h" />
     <ClInclude Include="application\Player\PlayerMech.h" />
     <ClInclude Include="application\Mech\MechModel.h" />
