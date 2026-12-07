@@ -51,8 +51,8 @@ void SatouScene::Initialize() {
 	player_ = std::make_unique<Player>();
 	player_->Initialize(camera_->GetCamera());
 	// ボスを中心に旋回させる
-	player_->SetOrbitCenter(boss_->GetCenter());
-	player_->SetDistanceRange(minDistance_, stageRadius_);
+	//player_->SetOrbitCenter(boss_->GetCenter());
+	//player_->SetDistanceRange(minDistance_, stageRadius_);
 	
 	
 	// 攻撃が当たったら自機にダメージ（無敵・ダッシュ中の判定は Player 側で行う）
@@ -60,7 +60,7 @@ void SatouScene::Initialize() {
 
 	// 追従先 = 自機、ロックオン先 = ボス。
 	// ロックオン中のカメラは「自機の後ろから、ボスの方向」を向くので、ボス → 自機 → カメラ が一直線に並ぶ
-	camera_->AddTarget("player", [this] { return player_->GetPosition(); });
+	camera_->AddTarget("player", [this] { return player_->GetPlayerData().transform.translate; });
 	camera_->AddTarget("boss", [this] { return boss_->GetCenter(); });
 	camera_->SetTarget("player", 0.0f);
 	camera_->SetViewMode(TuboEngine::UniversalCamera::ViewMode::Behind, 0.0f);
@@ -83,8 +83,8 @@ void SatouScene::Update() {
 	warningRenderer_.Update(warning_);
 
 	// プレイヤ―更新処理（移動・ダッシュ・HP）。ボスを中心に旋回する
-	player_->SetOrbitCenter(boss_->GetCenter());
-	player_->SetDistanceRange(minDistance_, stageRadius_);
+	//player_->SetOrbitCenter(boss_->GetCenter());
+	//player_->SetDistanceRange(minDistance_, stageRadius_);
 	player_->Update();
 
 	// ボス：自機の位置と大きさを渡して更新（攻撃範囲のラインもここで描かれる）
