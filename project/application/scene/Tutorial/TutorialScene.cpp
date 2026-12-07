@@ -517,6 +517,7 @@ void TutorialScene::SpriteDraw() {
 	reticle_.Draw();
 	// ボスの HP ゲージ（コアに当てると減る。チュートリアルでは 1 より下がらない）
 	boss_->DrawUI();
+	player_->DrawUI();
 	TextManager::GetInstance()->DrawAll();
 	fadeScreen_->Draw(); // 一番手前
 }
@@ -583,6 +584,7 @@ void TutorialScene::ImGuiDraw() {
 	if (ImGui::Begin("Player Mech")) {
 		playerMech_.DrawImGui();
 	}
+	player_->DrawImGuiHPGauge();
 	ImGui::End();
 	boss_->DrawImGui();
 
