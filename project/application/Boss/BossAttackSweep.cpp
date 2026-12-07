@@ -294,15 +294,31 @@ void BossAttackSweep::DrawFx(const Boss& boss, BossFxRenderer& fx) const {
 // -----------------------------------------------------------------------------
 //  ImGui（固有パラメータ）
 // -----------------------------------------------------------------------------
+#define BOSS_SWEEP_FIELDS(X)              \
+	X("radius", radius)                   \
+	X("angleDeg", angleDeg)               \
+	X("swingTime", swingTime)             \
+	X("windUpDeg", windUpDeg)             \
+	X("trailHeight", trailHeight)         \
+	X("trailInner", trailInner)           \
+	X("trailFadeTime", trailFadeTime)
+TUBO_JSON_DEFINE(BossAttackSweep::Params, BOSS_SWEEP_FIELDS)
+
+void BossAttackSweep::WriteParams(JsonManager::Json& json) const { json = params_; }
+void BossAttackSweep::ReadParams(const JsonManager::Json& json) { json.get_to(params_); }
+
 void BossAttackSweep::DrawImGuiParams() {
 #ifdef USE_IMGUI
-	ImGui::DragFloat("Fan radius", &params_.radius, 0.1f, 0.5f, 50.0f);
-	ImGui::DragFloat("Fan angle (deg)", &params_.angleDeg, 1.0f, 5.0f, 360.0f);
-	ImGui::DragFloat("Swing time", &params_.swingTime, 0.01f, 0.05f, 3.0f);
-	ImGui::DragFloat("Wind-up (deg)", &params_.windUpDeg, 1.0f, 0.0f, 180.0f);
-	ImGui::DragFloat("Trail height (軌跡の高さ)", &params_.trailHeight, 0.05f, 0.0f, 10.0f);
-	ImGui::DragFloat("Trail inner (軌跡の内側)", &params_.trailInner, 0.05f, 0.0f, 20.0f);
-	ImGui::DragFloat("Trail fade (軌跡が消えるまで)", &params_.trailFadeTime, 0.05f, 0.0f, 3.0f);
-	ImGui::Text("Last hit : %s", lastHitResult_ ? "HIT" : "-");
+	ImGui::DragFloat("扇の半径 (Fan radius)", &params_.radius, 0.1f, 0.5f, 50.0f, "%.1f m");
+	ImGui::DragFloat("扇の角度 (Fan angle)", &params_.angleDeg, 1.0f, 5.0f, 360.0f, "%.0f 度");
+	ImGui::DragFloat("攻撃時間＝振り抜く時間 (Swing)", &params_.swingTime, 0.01f, 0.05f, 3.0f, "%.2f 秒");
+	if (ImGui::TreeNode("演出")) {
+		ImGui::DragFloat("振りかぶる角度 (Wind-up)", &params_.windUpDeg, 1.0f, 0.0f, 180.0f, "%.0f 度");
+		ImGui::DragFloat("軌跡の高さ (Trail height)", &params_.trailHeight, 0.05f, 0.0f, 10.0f, "%.2f m");
+		ImGui::DragFloat("軌跡の内側 (Trail inner)", &params_.trailInner, 0.05f, 0.0f, 20.0f, "%.2f m");
+		ImGui::DragFloat("軌跡が消えるまで (Trail fade)", &params_.trailFadeTime, 0.05f, 0.0f, 3.0f, "%.2f 秒");
+		ImGui::TreePop();
+	}
+	ImGui::Text("最後の判定 : %s", lastHitResult_ ? "当たった" : "-");
 #endif
 }

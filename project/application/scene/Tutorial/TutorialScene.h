@@ -92,8 +92,8 @@ private:
 	void UpdateTextVisual();
 
 	// ---- 終了 ----
-	// フェードアウトしてタイトルへ戻る
-	void ReturnToTitle();
+	// フェードアウトして戦闘へ（GameScene をボスの登場演出から始める）
+	void GoToBattle();
 
 private:
 	// ---- カメラ / 地形 / キャラクター（GameScene と同じ） ----

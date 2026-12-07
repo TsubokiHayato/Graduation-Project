@@ -7,6 +7,7 @@
 #include "Camera.h"
 #include "Mech/MechModel.h"
 #include "Fx/BossFxRenderer.h"
+#include "JsonManager.h"
 #include "LineManager.h"
 #include <string>
 #include <algorithm>
@@ -53,6 +54,13 @@ void Boss::Initialize(TuboEngine::Camera* camera, const Math::Vector3& center) {
 	barrage_ = std::make_unique<BossAttackBarrage>();
 	sweep_ = std::make_unique<BossAttackSweep>();
 	attacks_ = {omniBomb_.get(), lockOnBeam_.get(), barrage_.get(), sweep_.get()};
+
+	// 攻撃のパラメータ：コードの値を初期値として覚えてから、保存したもの（Resources/BossAttack.json）を読む
+	for (BossAttackState* attack : attacks_) {
+		attack->CaptureDefaults();
+	}
+	bossParamDefaults_ = BossParamsToJson();
+	LoadAttackParams();
 
 	currentAttack_ = nullptr;
 	requestedAttack_ = nullptr;
@@ -397,6 +405,138 @@ void Boss::RequestAttack(AttackType type) {
 	}
 }
 
+// =============================================================================
+//  攻撃パラメータの保存・読み込み（Resources/BossAttack.json）
+//    { "omniBomb": { "common": {...}, "params": {...} }, "lockOnBeam": ..., "barrage": ..., "sweep": ... }
+//    無い項目はコードの値のまま（項目を足しても古いファイルが使える）
+// =============================================================================
+namespace {
+const char* const kAttackParamPath = "Resources/BossAttack.json";
+} // namespace
+
+bool Boss::LoadAttackParams() {
+
+	JsonManager::Json json;
+
+	if (!JsonManager::Load(kAttackParamPath, json, false)) {
+
+		deAttackParamMessage_ = "保存したものが無いので、コードの値を使っています";
+		return false;
+	}
+
+	if (auto it = json.find("boss"); it != json.end() && it->is_object()) {
+
+		BossParamsFromJson(*it);
+	}
+
+	for (BossAttackState* attack : attacks_) {
+
+		if (auto it = json.find(attack->GetJsonKey()); it != json.end() && it->is_object()) {
+
+			attack->FromJson(*it);
+		}
+	}
+
+	deAttackParamMessage_ = std::string("読み込みました（") + kAttackParamPath + "）";
+	return true;
+}
+
+bool Boss::SaveAttackParams() const {
+
+	JsonManager::Json json = JsonManager::Json::object();
+
+	json["boss"] = BossParamsToJson();
+
+	for (const BossAttackState* attack : attacks_) {
+
+		json[attack->GetJsonKey()] = attack->ToJson();
+	}
+
+	return JsonManager::Save(kAttackParamPath, json);
+}
+
+void Boss::ResetAttackParams() {
+
+	BossParamsFromJson(bossParamDefaults_);
+
+	for (BossAttackState* attack : attacks_) {
+
+		attack->ResetToDefaults();
+	}
+}
+
+// =============================================================================
+//  ボス全体のパラメータ（攻撃ごとでないもの）
+//    { "move": {...}, "hp": {...}, "model": {...}, "hurt": {...}, "reaction": {...} }
+//    項目の一覧は BOSS_PARAM_FIELDS の 1 か所だけ（保存と読み込みで項目がずれない）
+// =============================================================================
+#define BOSS_PARAM_FIELDS(X)                                   \
+	X("move", "turnSpeed", turnSpeed_)                         \
+	X("hp", "maxHp", maxHp_)                                   \
+	X("model", "tintStrength", modelTintStrength_)             \
+	X("model", "blendTime", modelBlendTime_)                   \
+	X("model", "attackGlow", modelAttackGlow_)                 \
+	X("hurt", "bodyRadius", hurt_.bodyRadius)                  \
+	X("hurt", "bodyBottom", hurt_.bodyBottom)                  \
+	X("hurt", "bodyTop", hurt_.bodyTop)                        \
+	X("hurt", "coreRadius", hurt_.coreRadius)                  \
+	X("reaction", "flashTime", react_.flashTime)               \
+	X("reaction", "flashColor", react_.flashColor)             \
+	X("reaction", "shakeTime", react_.shakeTime)               \
+	X("reaction", "shakeAmount", react_.shakeAmount)           \
+	X("reaction", "shakeFreq", react_.shakeFreq)               \
+	X("reaction", "knockback", react_.knockback)               \
+	X("reaction", "coreScale", react_.coreScale)               \
+	X("reaction", "coreGlowPeak", react_.coreGlowPeak)         \
+	X("reaction", "coreGlowTime", react_.coreGlowTime)         \
+	X("reaction", "sparkCount", react_.sparkCount)             \
+	X("reaction", "sparkSpeed", react_.sparkSpeed)             \
+	X("reaction", "sparkLife", react_.sparkLife)               \
+	X("reaction", "sparkGravity", react_.sparkGravity)         \
+	X("reaction", "sparkLength", react_.sparkLength)           \
+	X("reaction", "impactRadius", react_.impactRadius)         \
+	X("reaction", "impactTime", react_.impactTime)             \
+	X("reaction", "contactRadius", react_.contactRadius)       \
+	X("reaction", "contactSparkRate", react_.contactSparkRate) \
+	X("reaction", "glintTime", react_.glintTime)               \
+	X("reaction", "glintColor", react_.glintColor)             \
+	X("reaction", "eyeGlow", react_.eyeGlow)                   \
+	X("reaction", "eyeTime", react_.eyeTime)                   \
+	X("reaction", "deflectSparkCount", react_.deflectSparkCount) \
+	X("reaction", "deflectSparkSpeed", react_.deflectSparkSpeed) \
+	X("reaction", "deflectSpread", react_.deflectSpread)       \
+	X("reaction", "deflectStrands", react_.deflectStrands)     \
+	X("reaction", "deflectStrandLength", react_.deflectStrandLength) \
+	X("reaction", "deflectStrandWidth", react_.deflectStrandWidth)
+
+JsonManager::Json Boss::BossParamsToJson() const {
+
+	JsonManager::Json json = JsonManager::Json::object();
+
+#define BOSS_PARAM_WRITE(group, key, member) json[group][key] = member;
+	BOSS_PARAM_FIELDS(BOSS_PARAM_WRITE)
+#undef BOSS_PARAM_WRITE
+
+	return json;
+}
+
+void Boss::BossParamsFromJson(const JsonManager::Json& json) {
+
+	// 無い項目は今の値のまま
+	auto group = [&json](const char* name) -> const JsonManager::Json& {
+		static const JsonManager::Json kEmpty = JsonManager::Json::object();
+		auto it = json.find(name);
+		return (it != json.end() && it->is_object()) ? *it : kEmpty;
+	};
+
+#define BOSS_PARAM_READ(groupName, key, member) JsonManager::Read(group(groupName), key, member);
+	BOSS_PARAM_FIELDS(BOSS_PARAM_READ)
+#undef BOSS_PARAM_READ
+
+	// 最大 HP を下げたら今の HP も合わせる
+	hp_ = (std::min)(hp_, maxHp_);
+}
+
 void Boss::StopAttack() {
 
 	currentAttack_ = nullptr;
@@ -565,7 +705,6 @@ void Boss::DrawImGui() {
 
 	ImGui::DragFloat("Speed scale", &speedScale_, 0.01f, 0.1f, 3.0f);
 
-	ImGui::DragFloat("Turn speed (rad/s)", &turnSpeed_, 0.01f, 0.0f, 10.0f);
 
 	// デバッグ：出す攻撃を固定する
 	std::vector<const char*> items = {"Loop (順番)"};
@@ -582,12 +721,7 @@ void Boss::DrawImGui() {
 		deForcedAttackIndex_ = selected - 1;
 	}
 
-	ImGui::Separator();
-
-	for (BossAttackState* attack : attacks_) {
-
-		attack->DrawImGui();
-	}
+	DrawAttackTuningImGui();
 
 	// 仕様：爆撃の半径 ≥ ステージ半径（避けられない）
 	if (omniBomb_->GetParams().radius < stageRadius_) {
@@ -1264,4 +1398,165 @@ void Boss::DrawHitFx() {
 			}
 		}
 	}
+}
+
+// =============================================================================
+//  攻撃の調整（ImGui）
+//    ・保存 / 読み込み / 初期値に戻す（Resources/BossAttack.json）
+//    ・攻撃ごとのタブ：「今すぐ出す」「この攻撃だけくり返す」、予兆 → 攻撃 → 硬直 の長さと今の進み、パラメータ
+// =============================================================================
+void Boss::DrawAttackTuningImGui() {
+
+#ifdef USE_IMGUI
+
+	if (!ImGui::CollapsingHeader("攻撃の調整 (Attack tuning)", ImGuiTreeNodeFlags_DefaultOpen)) {
+
+		return;
+	}
+
+	if (ImGui::Button("保存 (Save)")) {
+
+		deAttackParamMessage_ = SaveAttackParams() ? std::string("保存しました（") + kAttackParamPath + "）" : "保存に失敗しました";
+	}
+
+	ImGui::SameLine();
+
+	if (ImGui::Button("読み込み直す (Reload)")) {
+
+		LoadAttackParams();
+	}
+
+	ImGui::SameLine();
+
+	if (ImGui::Button("全部コードの値に戻す")) {
+
+		ResetAttackParams();
+
+		deAttackParamMessage_ = "コードの値に戻しました（保存するまでファイルはそのまま）";
+	}
+
+	if (!deAttackParamMessage_.empty()) {
+
+		ImGui::TextDisabled("%s", deAttackParamMessage_.c_str());
+	}
+
+	ImGui::TextDisabled("保存するもの：ボス全体（下）、くらい判定・被弾リアクション（「Hit」）、攻撃ごとのパラメータ（タブ）");
+
+	// ---- ボス全体（攻撃ごとでないもの）----
+	if (ImGui::TreeNodeEx("ボス全体 (動き・HP・見た目)", ImGuiTreeNodeFlags_DefaultOpen)) {
+
+		constexpr float kRadToDeg = 180.0f / std::numbers::pi_v<float>;
+
+		// 旋回速度は「度/秒」で見せる（中はラジアン/秒）
+		float turnDeg = turnSpeed_ * kRadToDeg;
+
+		if (ImGui::DragFloat("旋回速度 (Turn speed)", &turnDeg, 1.0f, 0.0f, 720.0f, "%.0f 度/秒")) {
+
+			turnSpeed_ = turnDeg / kRadToDeg;
+		}
+
+		if (ImGui::IsItemHovered()) {
+
+			ImGui::SetTooltip("自機の方へ向きを変える速さの上限（薙ぎ払いの予兆などで使う）。半周（180 度）に %.2f 秒", turnDeg > 0.0f ? 180.0f / turnDeg : 0.0f);
+		}
+
+		if (ImGui::DragFloat("最大 HP (Max HP)", &maxHp_, 10.0f, 1.0f, 100000.0f, "%.0f")) {
+
+			hp_ = (std::min)(hp_, maxHp_);
+		}
+
+		ImGui::SameLine();
+
+		if (ImGui::SmallButton("満タンに")) {
+
+			ResetHp();
+		}
+
+		if (ImGui::TreeNode("見た目（モデル）")) {
+
+			ImGui::SliderFloat("攻撃の色（警告色）の乗り具合", &modelTintStrength_, 0.0f, 1.0f);
+
+			ImGui::DragFloat("アニメーションを混ぜる時間", &modelBlendTime_, 0.01f, 0.0f, 1.0f, "%.2f 秒");
+
+			ImGui::DragFloat("予兆で目・排気口を明るく", &modelAttackGlow_, 0.05f, 0.0f, 5.0f, "%.2f");
+
+			ImGui::TreePop();
+		}
+
+		if (ImGui::Button("ボス全体をコードの値に戻す")) {
+
+			BossParamsFromJson(bossParamDefaults_);
+		}
+
+		ImGui::TreePop();
+	}
+
+	if (!ImGui::BeginTabBar("BossAttacks")) {
+
+		return;
+	}
+
+	for (int i = 0; i < static_cast<int>(attacks_.size()); ++i) {
+
+		BossAttackState* attack = attacks_[i];
+
+		const bool running = currentAttack_ == attack && !attack->IsFinished();
+
+		// 出している攻撃のタブ名に「●」（### 以降は ID なので、名前が変わってもタブは同じ）
+		const std::string label = std::string(running ? "● " : "") + attack->GetName() + "###attack" + std::to_string(i);
+
+		if (!ImGui::BeginTabItem(label.c_str())) {
+
+			continue;
+		}
+
+		ImGui::PushID(i);
+
+		// ---- 試す ----
+		if (ImGui::Button("今すぐ出す")) {
+
+			// 今の攻撃を打ち切って、この攻撃を最初から
+			StopAttack();
+
+			ChangeAttack(attack);
+		}
+
+		ImGui::SameLine();
+
+		bool loopThis = deForcedAttackIndex_ == i;
+
+		if (ImGui::Checkbox("この攻撃だけくり返す", &loopThis)) {
+
+			deForcedAttackIndex_ = loopThis ? i : -1;
+		}
+
+		ImGui::SameLine();
+
+		ImGui::Checkbox("一時停止", &dePaused_);
+
+		if (loopThis && !autoAttack_) {
+
+			ImGui::TextDisabled("自動で攻撃しない場面なので、くり返すには「今すぐ出す」を押す");
+		}
+
+		ImGui::SetNextItemWidth(160.0f);
+
+		ImGui::SliderFloat("速さ（スロー確認）", &speedScale_, 0.1f, 2.0f, "%.2f 倍");
+
+		ImGui::SameLine();
+
+		ImGui::Checkbox("判定の範囲を線で出す", &deDrawLines_);
+
+		ImGui::Separator();
+
+		attack->DrawImGui();
+
+		ImGui::PopID();
+
+		ImGui::EndTabItem();
+	}
+
+	ImGui::EndTabBar();
+
+#endif
 }

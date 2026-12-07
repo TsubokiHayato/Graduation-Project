@@ -1,4 +1,5 @@
 #pragma once
+#include "JsonManager.h"
 #include "Vector3.h"
 #include "Vector4.h"
 
@@ -33,6 +34,8 @@ public:
 
 	// 攻撃の名前（ImGui 表示用）
 	virtual const char* GetName() const = 0;
+	// JSON（Resources/BossAttack.json）での名前
+	virtual const char* GetJsonKey() const = 0;
 
 	// 攻撃開始時に呼ぶ（予兆から始まる）
 	void Enter(Boss& boss);
@@ -42,8 +45,19 @@ public:
 	virtual void DrawLines(const Boss& boss) const { (void)boss; }
 	// 攻撃のエフェクト（予兆の危険範囲・ビーム・弾など）を積む。描画の直前に毎フレーム呼ぶ
 	virtual void DrawFx(const Boss& boss, BossFxRenderer& fx) const { (void)boss; (void)fx; }
-	// パラメータ調整用
+	// パラメータ調整用（流れ：予兆 → 攻撃 → 硬直 の長さと今の進み、共通パラメータ、固有パラメータ、初期値に戻す）
 	void DrawImGui();
+
+	// ---- パラメータの保存・読み込み（Boss が Resources/BossAttack.json にまとめる）----
+	// common（予兆時間・ダメージ・硬直時間）と params（攻撃ごとの固有パラメータ）
+	TuboEngine::JsonManager::Json ToJson() const;
+	void FromJson(const TuboEngine::JsonManager::Json& json);
+	// 今のパラメータを「初期値」として覚える（コードの値。Boss::Initialize で JSON を読む前に呼ぶ）
+	void CaptureDefaults() { defaults_ = ToJson(); }
+	// 初期値（コードの値）に戻す
+	void ResetToDefaults() { FromJson(defaults_); }
+	// 予兆 + 攻撃 + 硬直 の合計（秒）
+	float GetTotalDuration() const { return GetStepDuration(Step::Telegraph) + GetStepDuration(Step::Attack) + GetStepDuration(Step::Recovery); }
 
 	bool IsFinished() const { return step_ == Step::Finished; }
 	Step GetStep() const { return step_; }
@@ -71,6 +85,9 @@ protected:
 	virtual float GetAttackDuration() const = 0;
 	// 派生クラス固有パラメータの ImGui
 	virtual void DrawImGuiParams() {}
+	// 派生クラス固有パラメータの JSON（params）
+	virtual void WriteParams(TuboEngine::JsonManager::Json& json) const { (void)json; }
+	virtual void ReadParams(const TuboEngine::JsonManager::Json& json) { (void)json; }
 
 	// ---- 派生クラス向けの補助 ----
 	// 現在の段階の進み具合（0 → 1）
@@ -88,6 +105,8 @@ protected:
 
 private:
 	void ChangeStep(Boss& boss, Step next);
+
+	TuboEngine::JsonManager::Json defaults_; // CaptureDefaults で覚えた初期値
 
 	Step step_ = Step::Finished;
 	float stepTimer_ = 0.0f;

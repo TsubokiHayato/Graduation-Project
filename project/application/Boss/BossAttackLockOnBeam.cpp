@@ -310,15 +310,32 @@ void BossAttackLockOnBeam::DrawFx(const Boss& boss, BossFxRenderer& fx) const {
 // -----------------------------------------------------------------------------
 //  ImGui（固有パラメータ）
 // -----------------------------------------------------------------------------
+#define BOSS_LOCKONBEAM_FIELDS(X)     \
+	X("trackingTime", trackingTime)   \
+	X("evadeTime", evadeTime)         \
+	X("beamWidth", beamWidth)         \
+	X("fireTime", fireTime)           \
+	X("trackingSpeed", trackingSpeed) \
+	X("beamHeight", beamHeight)       \
+	X("fadeTime", fadeTime)
+TUBO_JSON_DEFINE(BossAttackLockOnBeam::Params, BOSS_LOCKONBEAM_FIELDS)
+
+void BossAttackLockOnBeam::WriteParams(JsonManager::Json& json) const { json = params_; }
+void BossAttackLockOnBeam::ReadParams(const JsonManager::Json& json) { json.get_to(params_); }
+
 void BossAttackLockOnBeam::DrawImGuiParams() {
 #ifdef USE_IMGUI
-	ImGui::DragFloat("Tracking time", &params_.trackingTime, 0.05f, 0.0f, 10.0f);
-	ImGui::DragFloat("Evade time", &params_.evadeTime, 0.05f, 0.0f, 10.0f);
-	ImGui::DragFloat("Beam width", &params_.beamWidth, 0.05f, 0.1f, 20.0f);
-	ImGui::DragFloat("Fire time", &params_.fireTime, 0.05f, 0.05f, 10.0f);
-	ImGui::DragFloat("Tracking speed", &params_.trackingSpeed, 0.05f, 0.1f, 20.0f);
-	ImGui::DragFloat("Beam end height (ビームの先の高さ)", &params_.beamHeight, 0.05f, 0.0f, 10.0f);
-	ImGui::DragFloat("Fade time (ビームが消えるまで)", &params_.fadeTime, 0.05f, 0.0f, 3.0f);
-	ImGui::Text("Last hit : %s", lastHitResult_ ? "HIT" : "-");
+	ImGui::TextDisabled("予兆時間 ＝ 追尾時間 ＋ 回避猶予");
+	ImGui::DragFloat("追尾時間 (Tracking)", &params_.trackingTime, 0.05f, 0.0f, 10.0f, "%.2f 秒");
+	ImGui::DragFloat("回避猶予 (Evade)", &params_.evadeTime, 0.05f, 0.0f, 10.0f, "%.2f 秒");
+	ImGui::DragFloat("攻撃時間＝照射時間 (Fire)", &params_.fireTime, 0.05f, 0.05f, 10.0f, "%.2f 秒");
+	ImGui::DragFloat("ビームの幅 (Beam width)", &params_.beamWidth, 0.05f, 0.1f, 20.0f, "%.2f m");
+	ImGui::DragFloat("照準が追う速さ (Tracking speed)", &params_.trackingSpeed, 0.05f, 0.1f, 20.0f, "%.2f rad/秒");
+	if (ImGui::TreeNode("演出")) {
+		ImGui::DragFloat("ビームの先の高さ (Beam end height)", &params_.beamHeight, 0.05f, 0.0f, 10.0f, "%.2f m");
+		ImGui::DragFloat("ビームが消えるまで (Fade)", &params_.fadeTime, 0.05f, 0.0f, 3.0f, "%.2f 秒");
+		ImGui::TreePop();
+	}
+	ImGui::Text("最後の判定 : %s", lastHitResult_ ? "当たった" : "-");
 #endif
 }

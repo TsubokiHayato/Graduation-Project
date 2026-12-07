@@ -309,33 +309,64 @@ void BossAttackBarrage::DrawFx(const Boss& boss, BossFxRenderer& fx) const {
 // -----------------------------------------------------------------------------
 //  ImGui（固有パラメータ）
 // -----------------------------------------------------------------------------
+#define BOSS_BARRAGE_OMNI_FIELDS(X)       \
+	X("radius", radius)                   \
+	X("spawnInterval", spawnInterval)     \
+	X("perSpawn", perSpawn)               \
+	X("spinDeg", spinDeg)                 \
+	X("speed", speed)                     \
+	X("size", size)                       \
+	X("damage", damage)
+TUBO_JSON_DEFINE(BossAttackBarrage::OmniParams, BOSS_BARRAGE_OMNI_FIELDS)
+#define BOSS_BARRAGE_SPIRAL_FIELDS(X)     \
+	X("arms", arms)                       \
+	X("spawnInterval", spawnInterval)     \
+	X("spinDeg", spinDeg)                 \
+	X("speed", speed)                     \
+	X("size", size)                       \
+	X("damage", damage)
+TUBO_JSON_DEFINE(BossAttackBarrage::SpiralParams, BOSS_BARRAGE_SPIRAL_FIELDS)
+#define BOSS_BARRAGE_FIELDS(X)            \
+	X("duration", duration)               \
+	X("farBonus", farBonus)               \
+	X("omni", omni)                       \
+	X("spiral", spiral)                   \
+	X("launchTime", launchTime)
+TUBO_JSON_DEFINE(BossAttackBarrage::Params, BOSS_BARRAGE_FIELDS)
+
+void BossAttackBarrage::WriteParams(JsonManager::Json& json) const { json = params_; }
+void BossAttackBarrage::ReadParams(const JsonManager::Json& json) { json.get_to(params_); }
+
 void BossAttackBarrage::DrawImGuiParams() {
 #ifdef USE_IMGUI
-	ImGui::TextDisabled("Damage（共通）は使わない。弾ごとのダメージを使う");
-	ImGui::DragFloat("Duration (攻撃時間)", &params_.duration, 0.1f, 0.1f, 60.0f);
-	ImGui::DragFloat("Far bonus (遠距離の倍率)", &params_.farBonus, 0.05f, 1.0f, 5.0f);
-	ImGui::DragFloat("Launch time (撃ち出す見た目)", &params_.launchTime, 0.01f, 0.0f, 2.0f);
+	ImGui::TextDisabled("共通のダメージは使わない（弾ごとのダメージを使う）");
+	ImGui::DragFloat("攻撃時間 (Duration)", &params_.duration, 0.1f, 0.1f, 60.0f, "%.1f 秒");
+	ImGui::DragFloat("攻撃中の自機の遠距離の倍率 (Far bonus)", &params_.farBonus, 0.05f, 1.0f, 5.0f, "%.2f 倍");
 	if (ImGui::TreeNodeEx("全方位弾幕 (赤)", ImGuiTreeNodeFlags_DefaultOpen)) {
 		OmniParams& o = params_.omni;
-		ImGui::DragFloat("Radius (届く半径)", &o.radius, 0.1f, 1.0f, 100.0f);
-		ImGui::DragFloat("Spawn interval", &o.spawnInterval, 0.01f, 0.02f, 5.0f);
-		ImGui::DragInt("Per spawn", &o.perSpawn, 1.0f, 1, 64);
-		ImGui::DragFloat("Spin (deg/s)", &o.spinDeg, 1.0f, -720.0f, 720.0f);
-		ImGui::DragFloat("Speed", &o.speed, 0.1f, 0.1f, 100.0f);
-		ImGui::DragFloat("Size", &o.size, 0.01f, 0.05f, 5.0f);
-		ImGui::DragFloat("Damage", &o.damage, 1.0f, 0.0f, 2000.0f);
+		ImGui::DragFloat("届く半径 (Radius)", &o.radius, 0.1f, 1.0f, 100.0f, "%.1f m");
+		ImGui::DragFloat("発射間隔 (Interval)", &o.spawnInterval, 0.01f, 0.02f, 5.0f, "%.2f 秒");
+		ImGui::DragInt("1 回の弾数 (Per spawn)", &o.perSpawn, 1.0f, 1, 64);
+		ImGui::DragFloat("回転 (Spin)", &o.spinDeg, 1.0f, -720.0f, 720.0f, "%.0f 度/秒");
+		ImGui::DragFloat("弾速 (Speed)", &o.speed, 0.1f, 0.1f, 100.0f, "%.1f m/秒");
+		ImGui::DragFloat("弾の大きさ (Size)", &o.size, 0.01f, 0.05f, 5.0f, "%.2f m");
+		ImGui::DragFloat("1 発のダメージ (Damage)", &o.damage, 1.0f, 0.0f, 2000.0f, "%.0f");
 		ImGui::TreePop();
 	}
 	if (ImGui::TreeNodeEx("螺旋弾幕 (黄)", ImGuiTreeNodeFlags_DefaultOpen)) {
 		SpiralParams& s = params_.spiral;
-		ImGui::DragInt("Arms", &s.arms, 1.0f, 1, 16);
-		ImGui::DragFloat("Spawn interval", &s.spawnInterval, 0.01f, 0.02f, 5.0f);
-		ImGui::DragFloat("Spin (deg/s)", &s.spinDeg, 1.0f, -720.0f, 720.0f);
-		ImGui::DragFloat("Speed", &s.speed, 0.1f, 0.1f, 100.0f);
-		ImGui::DragFloat("Size", &s.size, 0.01f, 0.05f, 5.0f);
-		ImGui::DragFloat("Damage", &s.damage, 1.0f, 0.0f, 2000.0f);
+		ImGui::DragInt("腕の数 (Arms)", &s.arms, 1.0f, 1, 16);
+		ImGui::DragFloat("発射間隔 (Interval)", &s.spawnInterval, 0.01f, 0.02f, 5.0f, "%.2f 秒");
+		ImGui::DragFloat("回転 (Spin)", &s.spinDeg, 1.0f, -720.0f, 720.0f, "%.0f 度/秒");
+		ImGui::DragFloat("弾速 (Speed)", &s.speed, 0.1f, 0.1f, 100.0f, "%.1f m/秒");
+		ImGui::DragFloat("弾の大きさ (Size)", &s.size, 0.01f, 0.05f, 5.0f, "%.2f m");
+		ImGui::DragFloat("1 発のダメージ (Damage)", &s.damage, 1.0f, 0.0f, 2000.0f, "%.0f");
 		ImGui::TreePop();
 	}
-	ImGui::Text("Bullets : %d  Hits : %d", static_cast<int>(bullets_.size()), hitCount_);
+	if (ImGui::TreeNode("演出")) {
+		ImGui::DragFloat("撃ち出す見た目の時間 (Launch)", &params_.launchTime, 0.01f, 0.0f, 2.0f, "%.2f 秒");
+		ImGui::TreePop();
+	}
+	ImGui::Text("弾 %d 個 / 当たった %d 回", static_cast<int>(bullets_.size()), hitCount_);
 #endif
 }

@@ -35,6 +35,7 @@ public:
 	BossAttackLockOnBeam();
 
 	const char* GetName() const override { return "ロックオンビーム (LockOnBeam)"; }
+	const char* GetJsonKey() const override { return "lockOnBeam"; }
 	void DrawLines(const Boss& boss) const override;
 	void DrawFx(const Boss& boss, BossFxRenderer& fx) const override;
 
@@ -54,6 +55,8 @@ protected:
 	bool UsesCommonTelegraphTime() const override { return false; }
 	float GetAttackDuration() const override { return params_.fireTime; }
 	void DrawImGuiParams() override;
+	void WriteParams(TuboEngine::JsonManager::Json& json) const override;
+	void ReadParams(const TuboEngine::JsonManager::Json& json) override;
 
 private:
 	// 自機がボスの周りのどの角度にいるか

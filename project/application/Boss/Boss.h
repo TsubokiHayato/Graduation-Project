@@ -2,6 +2,7 @@
 #include "Object3d.h"
 #include "Vector3.h"
 #include "Vector4.h"
+#include "JsonManager.h"
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -109,6 +110,14 @@ public:
 	// 今の攻撃を打ち切って待機に戻す（予約していた攻撃も取り消す）
 	void StopAttack();
 
+	// ---- パラメータの保存・読み込み（Resources/BossAttack.json）----
+	//   "boss"：ボス全体（旋回速度・HP・見た目・くらい判定・被弾リアクション）、ほかは攻撃ごと
+	// Initialize で読む。ファイルが無ければコードの値のまま
+	bool LoadAttackParams();
+	bool SaveAttackParams() const;
+	// すべて（ボス全体と攻撃）をコードの値に戻す
+	void ResetAttackParams();
+
 	// 待機中か（攻撃していない）
 	bool IsIdle() const { return currentAttack_ == nullptr; }
 
@@ -214,6 +223,13 @@ private:
 	// 攻撃の種類から攻撃ステートを取得
 	BossAttackState* GetAttack(AttackType type) const;
 
+	// 攻撃の調整（ImGui）：保存ボタンと、ボス全体のパラメータ、攻撃ごとのタブ（出してみる・くり返す・パラメータ）
+	void DrawAttackTuningImGui();
+
+	// ボス全体のパラメータ（攻撃ごとでないもの）の JSON
+	TuboEngine::JsonManager::Json BossParamsToJson() const;
+	void BossParamsFromJson(const TuboEngine::JsonManager::Json& json);
+
 	//座標・回転・色の適用
 	void ApplyObjectTransform();
 
@@ -306,6 +322,10 @@ private:
 	int deForcedAttackIndex_ = -1; //-1 以外ならその攻撃だけを出す
 
 	bool dePaused_ = false;
+
+	std::string deAttackParamMessage_; // 保存・読み込みの結果（ImGui）
+
+	TuboEngine::JsonManager::Json bossParamDefaults_; // ボス全体のパラメータの初期値（コードの値）
 
 	bool deDrawLines_ = false; // 判定の範囲をラインで出す（デバッグ用）
 
