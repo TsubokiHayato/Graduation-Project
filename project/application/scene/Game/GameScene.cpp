@@ -119,6 +119,7 @@ void GameScene::Initialize() {
 		Math::Vector3 pos = playerObject->GetPosition();
 		pos.y = kGroundHeight + kPlayerHalfHeight;
 		playerObject->SetPosition(pos);
+		playerStartPos_ = pos; // 登場演出の前にここへ戻す（ResetPlayer）
 	}
 
 	// ---- 装備（Onodera のシールド,近距離攻撃,遠距離攻撃） ----
@@ -172,8 +173,14 @@ void GameScene::Initialize() {
 	// 「MISSION START」とタイトルの文字をまとめて読み込む（BossIntro.json を読み直したあとに上書きする）
 	TextManager::GetInstance()->LoadTextLayout(kTextLayoutPath);
 	title_.Initialize(camera_.get(), boss_.get());
+	tutorial_.Initialize(player_.get(), boss_.get()); // 文字（Game.json の tutorial_label など）は始まるまで隠しておく
 	waitingBossStart_ = false;
-	if (sTitleEnabled_) {
+	fadeAction_ = FadeAction::None;
+	if (sStartWithIntro_) {
+		// TutorialScene を終えて戻ってきた：タイトルを出さずに登場演出から
+		sStartWithIntro_ = false;
+		StartIntro();
+	} else if (sTitleEnabled_) {
 		EnterTitle();
 	} else if (sIntroEnabled_) {
 		StartIntro();
@@ -202,6 +209,8 @@ void GameScene::ApplyLight() {
 //  タイトル
 // =============================================================================
 void GameScene::EnterTitle() {
+	EndTutorial();
+	fadeAction_ = FadeAction::None;
 	flow_ = Flow::Title;
 	boss_->ResetHp();
 	boss_->StopAttack();
@@ -253,6 +262,7 @@ void GameScene::StartIntro() {
 	if (flow_ == Flow::Title) {
 		title_.Finish();
 	}
+	EndTutorial();
 	boss_->ResetHp();
 	boss_->StopAttack();
 	boss_->SetAutoAttack(false);
@@ -263,6 +273,65 @@ void GameScene::StartIntro() {
 	bossStartTimer_ = 0.0f;
 	flow_ = Flow::Intro;
 	ResetReticleForBattle();
+}
+
+// =============================================================================
+//  チュートリアル（このシーンの中で行う）
+// =============================================================================
+void GameScene::BeginFadeAction(FadeAction action) {
+	if (fadeAction_ != FadeAction::None || action == FadeAction::None) {
+		return;
+	}
+	fadeAction_ = action;
+	fadeScreen_->FadeOut();
+}
+
+void GameScene::StartTutorial() {
+	if (flow_ == Flow::Title) {
+		title_.Finish();
+	}
+	flow_ = Flow::Tutorial;
+	// ボスをタイトルの停止中の姿から通常の姿に戻す（暗転中なので一気に）
+	boss_->ClearModelOverride(0.0f);
+	boss_->SetModelGlow(1.0f);
+	boss_->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
+	boss_->SetHeight(0.0f);
+	// ボスは自分では攻撃を選ばず（ステップに合わせて GameTutorial が出す）、ゆっくり・倒れない
+	boss_->ResetHp();
+	boss_->StopAttack();
+	boss_->SetAutoAttack(false);
+	boss_->SetSpeedScale(tutorialBossSpeed_);
+	boss_->SetHpFloor(1.0f);
+	waitingBossStart_ = false;
+
+	ResetPlayer();
+	EquipmentManager::GetInstance()->GetShield()->SetHold(false);
+
+	// カメラはタイトルの周回（手動）をやめて、自機の後ろからボスにロックオン
+	camera_->ReleaseManual(0.0f);
+	camera_->SetTarget("player", 0.0f);
+	camera_->SetViewMode(TuboEngine::UniversalCamera::ViewMode::Behind, 0.0f);
+	camera_->LockOn("boss", 0.0f);
+
+	// 配分リング・遠距離ゲージを戦闘の位置で出す（操作できるのでフェードインする）
+	ResetReticleForBattle();
+	tutorial_.Start();
+}
+
+void GameScene::EndTutorial() {
+	if (!tutorial_.IsActive()) {
+		return;
+	}
+	tutorial_.Stop();
+	boss_->SetSpeedScale(1.0f);
+	boss_->SetHpFloor(0.0f);
+	boss_->StopAttack();
+}
+
+void GameScene::ResetPlayer() {
+	player_->GetPlayerObject()->SetPosition(playerStartPos_);
+	player_->GetPlayerObject()->Update();
+	player_->GetHP()->ResetHP(player_->GetState());
 }
 
 void GameScene::UpdateBossStart(float dt) {
@@ -288,24 +357,39 @@ void GameScene::Update() {
 		player_->GetEnergyOutput()->Update();
 	}
 	title_.Update(dt, flow_ == Flow::Title ? player_->GetEnergyOutput()->GetHeldMask() : 0u);
-	if (flow_ == Flow::Title && title_.IsFinished()) {
-		StartIntroFromTitle();
+	if (flow_ == Flow::Title && title_.IsFinished() && fadeAction_ == FadeAction::None) {
+		if (sTutorialAfterTitle_) {
+			// チュートリアルへ：暗転してから、このステージのまま始める（UpdateGameEnd → StartTutorial）
+			BeginFadeAction(FadeAction::ToTutorial);
+		} else {
+			StartIntroFromTitle();
+		}
 	}
 
 	// ---- ボスの登場演出（カメラとボスの姿を動かすので、それぞれの Update より前） ----
 	intro_.Update(dt);
 	const bool inTitle = flow_ == Flow::Title;
 	const bool introLocked = intro_.IsControlLocked();
-	const bool controlLocked = inTitle || introLocked;
+	const bool fading = fadeAction_ != FadeAction::None; // 暗転して切り替える途中
+	const bool controlLocked = inTitle || introLocked || fading;
 	if (inTitle) {
 		// 決定したらシールドを 0 にして隠す（登場演出の間はそのまま）
 		EquipmentManager::GetInstance()->GetShield()->SetHold(title_.IsDecided());
 	} else if (!introLocked) {
 		// 操作できるようになったら、シールドの回復を始める
 		EquipmentManager::GetInstance()->GetShield()->SetHold(false);
-		flow_ = Flow::Battle;
+		if (flow_ == Flow::Intro) {
+			flow_ = Flow::Battle;
+		}
 	}
 	UpdateBossStart(dt);
+
+	// ---- チュートリアル（ステップの進行・ボスへの指示・文字）。ボスの Update より前 ----
+	tutorial_.Update(dt, flow_ == Flow::Tutorial && !fading);
+	if (flow_ == Flow::Tutorial && tutorial_.IsFinished() && !fading) {
+		// 完了して決定：暗転して、自機を元の位置に戻してから登場演出へ（UpdateGameEnd）
+		BeginFadeAction(FadeAction::ToIntro);
+	}
 
 	// ---- Q でボスにロックオン切り替え（ゼルダの注目）。タイトル・演出中は受け付けない ----
 	if (!controlLocked && Input::GetInstance()->TriggerKey(DIK_Q)) {
@@ -390,6 +474,8 @@ void GameScene::Update() {
 				// ダメージはコアに当たったときだけ。胴体（正面）は装甲で弾かれて効かない
 				const float damage = hit.part == Boss::HurtPart::Core ? ranged->GetEffectiveMaxDamage() * boss_->GetFarAttackBonus() : 0.0f;
 				boss_->ReceiveHit(damage, hit, direction);
+				// チュートリアルの達成判定（遠距離攻撃 / 硬直中に弱点を攻撃）
+				tutorial_.NotifyRangedHit(hit.part == Boss::HurtPart::Core, boss_->IsRecovering());
 			}
 		}
 	}
@@ -466,7 +552,8 @@ void GameScene::UpdateReticle(float dt, bool controlLocked) {
 //  ゲームループ
 // =============================================================================
 void GameScene::CheckGameEnd() {
-	if (isFinishing_ || !sLoopEnabled_) {
+	// チュートリアル中は勝敗を付けない（自機もボスも倒れないようにしてある）
+	if (isFinishing_ || !sLoopEnabled_ || flow_ == Flow::Tutorial) {
 		return;
 	}
 	// 敗北: 自機の HP が 0
@@ -494,6 +581,21 @@ void GameScene::FinishGame(ResultScene::Outcome outcome) {
 
 void GameScene::UpdateGameEnd(float dt) {
 	fadeScreen_->Update();
+	// 暗転して切り替える：真っ黒になったら切り替えて、黒からフェードインする
+	//   タイトルで決定 → チュートリアル / チュートリアル完了 → 自機を元の位置に戻して登場演出
+	if (fadeAction_ != FadeAction::None && fadeScreen_->IsFadeOuting()) {
+		const FadeAction action = fadeAction_;
+		fadeAction_ = FadeAction::None;
+		if (action == FadeAction::ToTutorial) {
+			StartTutorial();
+		} else {
+			EndTutorial();
+			ResetPlayer();
+			StartIntro();
+		}
+		fadeScreen_->FadeIn();
+		return;
+	}
 	if (!isFinishing_) {
 		return;
 	}
@@ -552,7 +654,19 @@ void GameScene::OnBossHit(float damage) {
 	}
 	// シールド（Onodera の装備）が先に受け止め、吸収しきれなかった分だけ HP が減る
 	const float hpBefore = player_->GetHP()->GetCurrentHP();
-	EquipmentManager::GetInstance()->TakeDamage(damage, *player_->GetHP(), player_->GetState());
+	if (flow_ == Flow::Tutorial) {
+		// チュートリアル：シールドが先に受け止め、残りで HP を減らすが、倒れないよう 1 より下げない
+		const float remaining = EquipmentManager::GetInstance()->GetShield()->TakeDamage(damage);
+		if (remaining > 0.0f) {
+			const float hpDamage = (std::min)(remaining, hpBefore - 1.0f);
+			if (hpDamage > 0.0f) {
+				player_->TakeDamage(hpDamage);
+			}
+		}
+		tutorial_.NotifyPlayerHit(remaining <= 0.0f); // シールドだけで受けきったか（防御のステップ）
+	} else {
+		EquipmentManager::GetInstance()->TakeDamage(damage, *player_->GetHP(), player_->GetState());
+	}
 	lastDamage_ = hpBefore - player_->GetHP()->GetCurrentHP();
 }
 
@@ -592,8 +706,8 @@ void GameScene::Object3DDraw() {
 void GameScene::SpriteDraw() {
 	// 配分リング（濃さはタイトル・登場演出に合わせて UpdateReticle で入れている）
 	reticle_.Draw();
-	// ボスの HP ゲージ（戦闘が始まって HUD が出てから。タイトル・登場演出中は出さない）
-	if (flow_ == Flow::Battle && hudAlpha_ > 0.0f) {
+	// ボスの HP ゲージ（チュートリアル・戦闘で HUD が出てから。タイトル・登場演出中は出さない）
+	if ((flow_ == Flow::Battle || flow_ == Flow::Tutorial) && hudAlpha_ > 0.0f) {
 		boss_->DrawUI();
 	}
 	TextManager::GetInstance()->DrawAll();
@@ -664,6 +778,7 @@ void GameScene::ImGuiDraw() {
 
 		if (ImGui::CollapsingHeader("Title (タイトル)", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::Checkbox("シーン開始時にタイトルから", &sTitleEnabled_);
+			ImGui::Checkbox("タイトルのあとチュートリアルへ（外すと登場演出へ直行）", &sTutorialAfterTitle_);
 			ImGui::BeginDisabled(intro_.IsPlaying());
 			if (ImGui::Button("タイトルからやり直す")) {
 				EnterTitle();
@@ -671,6 +786,25 @@ void GameScene::ImGuiDraw() {
 			ImGui::EndDisabled();
 			ImGui::DragFloat("配分リングのフェードイン (s)", &hudFadeInSec_, 0.01f, 0.0f, 5.0f);
 			title_.DrawImGui();
+		}
+
+		if (ImGui::CollapsingHeader("Tutorial (チュートリアル)", ImGuiTreeNodeFlags_DefaultOpen)) {
+			ImGui::DragFloat("ボスの速さ（倍率）", &tutorialBossSpeed_, 0.01f, 0.1f, 2.0f);
+			if (ImGui::IsItemEdited() && flow_ == Flow::Tutorial) {
+				boss_->SetSpeedScale(tutorialBossSpeed_);
+			}
+			ImGui::BeginDisabled(fadeAction_ != FadeAction::None || intro_.IsPlaying());
+			if (ImGui::Button("チュートリアルから始める")) {
+				BeginFadeAction(FadeAction::ToTutorial);
+			}
+			if (flow_ == Flow::Tutorial) {
+				ImGui::SameLine();
+				if (ImGui::Button("飛ばして登場演出へ")) {
+					BeginFadeAction(FadeAction::ToIntro);
+				}
+			}
+			ImGui::EndDisabled();
+			tutorial_.DrawImGui();
 		}
 
 		if (ImGui::CollapsingHeader("Boss Intro (登場演出)", ImGuiTreeNodeFlags_DefaultOpen)) {

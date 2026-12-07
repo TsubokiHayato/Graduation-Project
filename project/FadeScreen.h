@@ -37,12 +37,12 @@ public:
 		return fadeTimer_ >= 1.0f;
 	}
 
-private:
-
 	/// <summary>
-	/// フェードイン開始(黒からゲーム画面に)
+	/// フェードイン開始(黒からゲーム画面に)。Initialize でも呼ばれる
 	/// </summary>
 	void FadeIn();
+
+private:
 
 	//
 	std::unique_ptr<TuboEngine::Sprite> fadeScreenSprite_;

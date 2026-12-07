@@ -98,6 +98,9 @@
     <ClCompile Include="application\scene\Game\GameTitle.cpp">
       <Filter>application\scene\Game</Filter>
     </ClCompile>
+    <ClCompile Include="application\scene\Game\GameTutorial.cpp">
+      <Filter>application\scene\Game</Filter>
+    </ClCompile>
     <ClCompile Include="application\scene\Result\ResultScene.cpp">
       <Filter>application\scene\Result</Filter>
     </ClCompile>
@@ -223,6 +226,9 @@
       <Filter>application\scene\Game</Filter>
     </ClInclude>
     <ClInclude Include="application\scene\Game\GameTitle.h">
+      <Filter>application\scene\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="application\scene\Game\GameTutorial.h">
       <Filter>application\scene\Game</Filter>
     </ClInclude>
     <ClInclude Include="application\scene\Result\ResultScene.h">

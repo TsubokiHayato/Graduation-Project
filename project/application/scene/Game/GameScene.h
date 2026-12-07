@@ -15,6 +15,7 @@
 #include "FadeScreen.h"
 #include "BossIntro.h"
 #include "GameTitle.h"
+#include "GameTutorial.h"
 #include <memory>
 
 // =============================================================================
@@ -26,9 +27,12 @@
 //   - Miyamoto : 地形（terrain）とステージの円形の移動範囲
 //   - Satou    : 攻撃予兆（Warning / WarningRenderer）。現状はボス攻撃と未接続のため ImGui から発動
 //
-//  流れ（タイトル画面 絵コンテ v0.2）: タイトル（GameTitle）→ 登場演出（BossIntro）→ 戦闘 → ResultScene → このシーンのタイトル
+//  流れ: タイトル（GameTitle）→ チュートリアル（GameTutorial）→ 登場演出（BossIntro）→ 戦闘 → ResultScene → このシーンのタイトル
 //   - タイトル  : 停止中のボスの周りをカメラが回る。自機は動かせないが、1〜4 の長押しで配分を試せる。
-//                 Enter / Space / A / START で決定 → カメラが真上へ上がって、そのまま登場演出の C2 へ
+//                 Enter / Space / A / START で決定 → 暗転してチュートリアルへ
+//                 （チュートリアルを OFF にしたときは、カメラが真上へ上がって、そのまま登場演出の C2 へ）
+//   - チュートリアル: シーンは切り替えず、このステージのまま TutorialScene と同じステップを行う。
+//                 ボスはゆっくり・倒れない、自機も倒れない。完了して決定 → 暗転して、元の位置に戻って登場演出へ
 //   - 登場演出  : 演出中は自機の操作とボスの攻撃を止め、終わってから少し待ってボスが攻撃を始める
 //   - 配分リング: 決定でフェードアウトし、演出中は出さない。操作を始めたらフェードインする
 //  ImGui の「Game」ウィンドウでタイトル・演出の ON/OFF・やり直しができる。
@@ -48,6 +52,9 @@ public:
 	void ParticleDraw() override;
 	TuboEngine::Camera* GetMainCamera() const override { return camera_->GetCamera(); }
 
+	// 次にこのシーンに入ったとき、タイトルを出さずにボスの登場演出から始める（TutorialScene を終えて戻るとき）
+	static void RequestIntroOnEnter() { sStartWithIntro_ = true; }
+
 private:
 	// プレイヤーをステージの円の内側に収める
 	void ClampPlayerToStage();
@@ -61,6 +68,15 @@ private:
 	void StartIntroFromTitle();
 	// ボスの登場演出を最初から再生する（ボスの攻撃は演出が終わるまで止める）
 	void StartIntro();
+	// チュートリアルを始める（暗転中に呼ぶ。カメラを追従に戻し、ボスをゆっくり・倒れないようにする）
+	void StartTutorial();
+	// チュートリアルをやめて、ボスの速さ・倒れない設定を元に戻す（チュートリアル中でなければ何もしない）
+	void EndTutorial();
+	// 自機を最初の位置・HP に戻す
+	void ResetPlayer();
+	// 暗転してから切り替える（真っ黒になったら action を実行してフェードイン。UpdateGameEnd）
+	enum class FadeAction { None, ToTutorial, ToIntro };
+	void BeginFadeAction(FadeAction action);
 	// 配分リングを戦闘中の位置・大きさに戻す（濃さは 0 から、操作開始でフェードイン）
 	void ResetReticleForBattle();
 	// 配分リングの位置・濃さ・強調を入れて更新する（カメラ更新後）
@@ -97,12 +113,23 @@ private:
 	std::unique_ptr<Boss> boss_;
 
 	// ---- 流れ ----
-	enum class Flow { Title, Intro, Battle };
+	enum class Flow { Title, Tutorial, Intro, Battle };
 	Flow flow_ = Flow::Battle;
 
 	// ---- タイトル（このシーンの中のタイトル画面）----
 	GameTitle title_;
 	static inline bool sTitleEnabled_ = true; // false: シーン開始時にタイトルを出さない（確認用）
+	// 流れ：タイトル → チュートリアル（このシーンの中）→ 登場演出 → 戦闘
+	//   true：タイトルで決定したら、暗転してこのステージのままチュートリアルへ。完了したら登場演出へ
+	//   false：タイトルからそのまま登場演出へ（チュートリアルを飛ばす。確認用）
+	static inline bool sTutorialAfterTitle_ = true;
+	static inline bool sStartWithIntro_ = false; // RequestIntroOnEnter（1 回だけ）
+
+	// ---- チュートリアル（このシーンの中）----
+	GameTutorial tutorial_;
+	float tutorialBossSpeed_ = 0.6f; // チュートリアル中のボスの速さの倍率
+	FadeAction fadeAction_ = FadeAction::None; // 暗転したら行う切り替え
+	TuboEngine::Math::Vector3 playerStartPos_ = {0.0f, 0.0f, 0.0f}; // 自機の最初の位置（登場演出の前に戻す）
 
 	// ---- ボスの登場演出 ----
 	BossIntro intro_;

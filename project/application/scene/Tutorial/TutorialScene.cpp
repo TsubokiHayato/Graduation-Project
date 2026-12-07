@@ -1,6 +1,7 @@
 #include "TutorialScene.h"
 #include "Player/MeleeFeature.h"
 #include "GameScenes.h"
+#include "Game/GameScene.h"
 #include "GameTime.h"
 #include "Input.h"
 #include "LineManager.h"
@@ -182,8 +183,8 @@ void TutorialScene::Update() {
 				EnterStep(NextStep(step_, +1));
 			}
 		} else if (stepTimer_ >= kTextFadeTime && TriggerDecide()) {
-			// 完了の表示中に決定でタイトルへ
-			ReturnToTitle();
+			// 完了の表示中に決定で戦闘へ（登場演出から）
+			GoToBattle();
 		}
 	}
 
@@ -247,7 +248,12 @@ void TutorialScene::UpdateCharacters(float dt) {
 			ranged->ClearMuzzle();
 		}
 	}
-	EquipmentManager::GetInstance()->Update(energy, playerObject->GetTransform());
+	// 装備はプレイヤーの Transform に追従させる（GameScene と同じ組み立て方）
+	TuboEngine::Transform playerTransform{};
+	playerTransform.translate = playerObject->GetPosition();
+	playerTransform.rotate = playerObject->GetRotation();
+	playerTransform.scale = playerObject->GetScale();
+	EquipmentManager::GetInstance()->Update(energy, playerTransform);
 
 	// ---- ボス ----
 	Math::Vector3 playerFoot = playerObject->GetPosition();
@@ -437,8 +443,9 @@ void TutorialScene::UpdateBossForStep(float dt) {
 	}
 }
 
-void TutorialScene::ReturnToTitle() {
-	pendingScene_ = TITLE;
+void TutorialScene::GoToBattle() {
+	GameScene::RequestIntroOnEnter();
+	pendingScene_ = GAME;
 	fadeScreen_->FadeOut();
 }
 
