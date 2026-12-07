@@ -1,0 +1,45 @@
+{
+  "Behind": {
+    "distance": 25.850000381469727,
+    "followSpeed": 14.0,
+    "followYaw": true,
+    "fovDeg": 35.0,
+    "lookAhead": 1.0,
+    "lookHeight": 1.0,
+    "pitchDeg": 22.0,
+    "shoulder": 0.699999988079071,
+    "yawOffsetDeg": 0.0
+  },
+  "BehindDiagonal": {
+    "distance": 9.0,
+    "followSpeed": 8.0,
+    "followYaw": true,
+    "fovDeg": 26.0,
+    "lookAhead": 0.0,
+    "lookHeight": 1.0,
+    "pitchDeg": 45.0,
+    "shoulder": 0.0,
+    "yawOffsetDeg": 0.0
+  },
+  "TopDown": {
+    "distance": 14.0,
+    "followSpeed": 6.0,
+    "followYaw": false,
+    "fovDeg": 26.0,
+    "lookAhead": 0.0,
+    "lookHeight": 0.5,
+    "pitchDeg": 70.0,
+    "shoulder": 0.0,
+    "yawOffsetDeg": 0.0
+  },
+  "lockOn": {
+    "extraDistance": 0.15000000596046448,
+    "lookWeight": 0.4000000059604645,
+    "maxExtraDistance": 6.0
+  },
+  "shake": {
+    "decay": 1.600000023841858,
+    "frequency": 18.0,
+    "maxOffset": 0.3499999940395355
+  }
+}

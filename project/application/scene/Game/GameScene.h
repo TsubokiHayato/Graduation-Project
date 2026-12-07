@@ -116,6 +116,9 @@ private:
 	enum class Flow { Title, Tutorial, Intro, Battle };
 	Flow flow_ = Flow::Battle;
 
+	// ---- BGM（Resources/Audio/ のファイル名。シーン開始＝タイトルから鳴らし、リザルトへ移るとき・Finalize で止める）----
+	static constexpr const char* kGameBgm = "game.wav";
+
 	// ---- タイトル（このシーンの中のタイトル画面）----
 	GameTitle title_;
 	static inline bool sTitleEnabled_ = true; // false: シーン開始時にタイトルを出さない（確認用）

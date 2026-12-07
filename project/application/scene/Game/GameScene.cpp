@@ -9,6 +9,8 @@
 #include "SceneManager.h"
 #include "GameScenes.h"
 #include "JsonManager.h"
+#include "audio/AudioManager.h"
+#include "settings/Settings.h"
 #include <algorithm>
 #include <cmath>
 #ifdef USE_IMGUI
@@ -176,6 +178,8 @@ void GameScene::Initialize() {
 	tutorial_.Initialize(player_.get(), boss_.get()); // 文字（Game.json の tutorial_label など）は始まるまで隠しておく
 	waitingBossStart_ = false;
 	fadeAction_ = FadeAction::None;
+	// BGM はシーンに入った時点（タイトル画面）から流し、チュートリアル・戦闘まで途切れずに鳴らす
+	AudioManager::GetInstance()->PlayBgm(kGameBgm);
 	if (sStartWithIntro_) {
 		// TutorialScene を終えて戻ってきた：タイトルを出さずに登場演出から
 		sStartWithIntro_ = false;
@@ -606,6 +610,7 @@ void GameScene::UpdateGameEnd(float dt) {
 	}
 	// 真っ黒になったら勝敗を渡してリザルトへ
 	if (fadeStarted_ && fadeScreen_->IsFadeOuting()) {
+		AudioManager::GetInstance()->StopBgm(); // BGM はリザルトへ持ち越さない
 		ResultScene::SetOutcome(outcome_);
 		SceneManager::GetInstance()->ChangeScene(RESULT);
 	}
@@ -776,6 +781,21 @@ void GameScene::ImGuiDraw() {
 			ImGui::TextDisabled("y を -1 に近づけるほど真上から。真上だと上から見たときに照り返しがボスに重なる");
 		}
 
+		if (ImGui::CollapsingHeader("BGM")) {
+			ImGui::Text("BGM: %s", kGameBgm);
+			// 音量は Settings の bgmVolume（オプション画面と共通）。保存はオプション画面で
+			if (ImGui::SliderFloat("BGM 音量", &Settings::GetInstance()->bgmVolume, 0.0f, 1.0f)) {
+				AudioManager::GetInstance()->ApplyBgmVolume();
+			}
+			if (ImGui::Button("再生")) {
+				AudioManager::GetInstance()->PlayBgm(kGameBgm);
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("停止")) {
+				AudioManager::GetInstance()->StopBgm();
+			}
+		}
+
 		if (ImGui::CollapsingHeader("Title (タイトル)", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::Checkbox("シーン開始時にタイトルから", &sTitleEnabled_);
 			ImGui::Checkbox("タイトルのあとチュートリアルへ（外すと登場演出へ直行）", &sTutorialAfterTitle_);
@@ -886,4 +906,6 @@ void GameScene::Finalize() {
 	TextManager::GetInstance()->ClearAllSprites();
 	// EquipmentManager はシングルトンでシーンを越えて生存するため、退場時に片付ける
 	EquipmentManager::GetInstance()->Finalize();
+	// BGM を止める（リザルト・リスタートなどでシーンを抜けるとき）
+	AudioManager::GetInstance()->StopBgm();
 }
