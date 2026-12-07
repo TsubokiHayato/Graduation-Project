@@ -20,7 +20,7 @@ constexpr float kDegToRad = kPi / 180.0f;
 
 // Game.json の名前（TextId の並び）
 constexpr const char* kTextNames[] = {
-    "title_logo", "title_sub", "title_press", "title_alloc_hint", "title_key1", "title_key2", "title_key3", "title_key4", "title_exit",
+    "title_logo", "title_press", "title_alloc_hint", "title_key1", "title_key2", "title_key3", "title_key4", "title_exit",
 };
 
 constexpr float kKeyDimAlpha = 0.55f;   // 押していないキー表示の濃さ
@@ -179,7 +179,6 @@ void GameTitle::UpdateText(uint32_t heldPartMask) {
 	// ロゴは少し上から寄ってくる
 	const float slide = -(1.0f - logo) * params_.logoSlide;
 	apply(kLogo, logo, {0.0f, slide});
-	apply(kSub, logo, {0.0f, slide * 0.6f});
 
 	const Math::Vector4 white = {1.0f, 1.0f, 1.0f, 1.0f};
 	apply(kPress, press * pressBlink, {0.0f, 0.0f}, 1.0f, pressWhite ? &white : nullptr);

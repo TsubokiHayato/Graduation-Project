@@ -25,34 +25,7 @@
       "relativeGap": 8.0,
       "relativeTo": "",
       "scale": 1.0,
-      "text": "リペアームズ",
-      "verticalAlign": 0
-    },
-    {
-      "anchor": 2,
-      "color": [
-        0.8500000238418579,
-        0.8500000238418579,
-        0.8999999761581421,
-        1.0
-      ],
-      "font": "YasashisaGothicBold-V2",
-      "fontSize": 28.0,
-      "horizontalAlign": 1,
-      "margin": [
-        0.0,
-        0.0
-      ],
-      "name": "subtitle",
-      "position": [
-        640.0,
-        0.0
-      ],
-      "relativeAnchor": 0,
-      "relativeGap": 8.0,
-      "relativeTo": "",
-      "scale": 1.0,
-      "text": "～ 壊して、直して、つよくなる ～",
+      "text": "パワーシフト",
       "verticalAlign": 0
     },
     {
