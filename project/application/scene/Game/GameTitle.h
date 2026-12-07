@@ -120,7 +120,7 @@ private:
 	TuboEngine::UniversalCamera::View view_{};
 
 	// Game.json のテキスト（TextManager 所有。ここは参照用）。JSON の色・位置を覚えておき、濃さ・位置だけ動かす
-	enum TextId { kLogo, kSub, kPress, kAllocHint, kKey1, kKey2, kKey3, kKey4, kExit, kTextCount };
+	enum TextId { kLogo, kPress, kAllocHint, kKey1, kKey2, kKey3, kKey4, kExit, kTextCount };
 	struct TextRef {
 		TuboEngine::TextObject* object = nullptr;
 		TuboEngine::Math::Vector4 color{};
