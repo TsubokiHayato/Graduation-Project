@@ -4,8 +4,14 @@
 #endif
 #include "Input.h"
 #include "LineManager.h"
+#include "Boss/Fx/BossFxRenderer.h"
+#include <algorithm>
+#include <cmath>
 
 using namespace TuboEngine;
+
+AttackRanged::AttackRanged() = default;
+AttackRanged::~AttackRanged() = default;
 
 // =============================================================================
 // 初期化
@@ -17,6 +23,12 @@ void AttackRanged::Initialize(const RangedAttackData& data, TuboEngine::Camera* 
     object_ = std::make_unique<Object3d>();
     object_->Initialize("block/block.obj");
     object_->SetCamera(camera);
+
+    // ビームの光の帯
+    fx_ = std::make_unique<BossFxRenderer>();
+    fx_->Initialize(camera);
+    shotWidth_ = 0.0f;
+    beamTime_ = 0.0f;
 
     // 攻撃状態を初期化
     data_.attack.state = AttackState::None;
@@ -43,6 +55,18 @@ void AttackRanged::Update(const TuboEngine::Transform& transform) {
     Input* input = Input::GetInstance();
     // Rキーの状態
     bool isRPressed = input->PushKey(DIK_R);
+    // ビームの見た目の時間（フレームで進む攻撃に合わせて 60fps で数える）
+    constexpr float kFrameTime = 1.0f / 60.0f;
+    fxTime_ += kFrameTime;
+    if (beamFrames_ > 0) {
+        beamTime_ += kFrameTime;
+    }
+    // 撃つ位置：機体の砲口（SetMuzzle）、無ければプレイヤーの位置
+    origin_ = hasMuzzle_ ? muzzle_ : TuboEngine::Math::Vector3{
+        transform.translate.x + chargeOffset_.x,
+        transform.translate.y + chargeOffset_.y,
+        transform.translate.z + chargeOffset_.z
+    };
     // クールタイム中なら終了
     if (UpdateCooldown(isRPressed)) {
         return;
@@ -70,11 +94,80 @@ void AttackRanged::Draw() {
     // 発射位置のオブジェクト(非表示にする)
    // object_->Draw();
 
-    // ビーム描画中
-    if (beamFrames_ > 0) {
+    // ビーム描画中（光の帯は DrawEffects。光の帯が無いとき・確認用に線も出せる）
+    if (beamFrames_ > 0 && (!fx_ || look_.drawLine)) {
         LineManager* lineManager = LineManager::GetInstance();
         lineManager->DrawLine(beamStart_, beamEnd_, { 0.0f, 1.0f, 1.0f, 1.0f });
     }
+}
+
+// =============================================================================
+// ビームの太さの倍率（撃っている時間の中で）
+//   撃った瞬間：0 → openOvershoot 倍までふくらみ、1 倍へ戻る
+//   撃っている間：pulseAmount だけゆらぐ
+//   最後の closeRate の割合：細くなって 0 へ
+// =============================================================================
+float AttackRanged::GetBeamWidthScale() const {
+    const float total = static_cast<float>((std::max)(data_.attack.activeframes, 1));
+    const float progress = 1.0f - static_cast<float>(beamFrames_) / total; // 0 → 1
+
+    float scale = 1.0f;
+    if (look_.openTime > 0.0f && beamTime_ < look_.openTime * 2.0f) {
+        const float t = beamTime_ / look_.openTime;
+        if (t < 1.0f) {
+            scale = look_.openOvershoot * t;
+        } else {
+            scale = look_.openOvershoot + (1.0f - look_.openOvershoot) * (t - 1.0f);
+        }
+    }
+    scale *= 1.0f + look_.pulseAmount * std::sin(fxTime_ * look_.pulseSpeed);
+
+    if (look_.closeRate > 0.0f && progress > 1.0f - look_.closeRate) {
+        const float k = std::clamp((1.0f - progress) / look_.closeRate, 0.0f, 1.0f);
+        scale *= k * (2.0f - k); // 最後は細くなりながら消える
+    }
+    return (std::max)(scale, 0.0f);
+}
+
+// =============================================================================
+// ビームの描画（光の帯）
+//   外側の光 → 中間の光 → 白い芯 を重ねる。太さは撃った瞬間の遠距離の出力で決まる
+//   ためている間は、砲口に今の出力の太さに合わせた光の玉がふくらむ
+// =============================================================================
+void AttackRanged::DrawEffects() {
+    if (!fx_) {
+        return;
+    }
+    fx_->Begin();
+
+    if (beamFrames_ > 0) {
+        const float width = shotWidth_ * GetBeamWidthScale();
+        if (width > 0.001f) {
+            auto withAlpha = [](TuboEngine::Math::Vector4 color, float alpha) {
+                color.w *= alpha;
+                return color;
+            };
+            const float flicker = 0.9f + 0.1f * std::sin(fxTime_ * 53.0f);
+            fx_->Beam(beamStart_, beamEnd_, width * look_.glowScale, withAlpha(look_.glowColor, flicker));
+            fx_->Beam(beamStart_, beamEnd_, width * look_.midScale, look_.midColor);
+            fx_->Beam(beamStart_, beamEnd_, width * look_.coreScale, look_.coreColor);
+            fx_->Orb(beamStart_, width * look_.muzzleScale * 0.5f, withAlpha(look_.midColor, flicker));
+            fx_->Orb(beamEnd_, width * look_.endScale * 0.5f, withAlpha(look_.midColor, flicker));
+        }
+    } else if (isCharging_ && data_.attack.startupframes > 0) {
+        // ためている：砲口の光が、今の出力での太さに合わせてふくらむ。たまりきったら脈打つ
+        const float charge = std::clamp(static_cast<float>(chargeFrames_) / static_cast<float>(data_.attack.startupframes), 0.0f, 1.0f);
+        const bool full = charge >= 1.0f;
+        const float pulse = full ? 1.0f + 0.15f * std::sin(fxTime_ * 18.0f) : 1.0f;
+        const float radius = GetWidthForOutput(outputRate_) * look_.chargeScale * charge * pulse;
+        if (radius > 0.001f) {
+            TuboEngine::Math::Vector4 color = look_.midColor;
+            color.w *= full ? 1.0f : 0.5f + 0.5f * charge;
+            fx_->Orb(origin_, radius, color);
+        }
+    }
+
+    fx_->Draw();
 }
 
 // =============================================================================
@@ -92,6 +185,8 @@ void AttackRanged::ApplySettings(const RangedAttackData& data) {
 void AttackRanged::SetOutputRate(float outputRate) {
     // 出力率を0.0～1.0に制限
     outputRate = std::clamp(outputRate, 0.0f, 1.0f);
+    // ビームの太さ用に覚えておく
+    outputRate_ = outputRate;
     // 基準最大攻撃力から実際の最大攻撃力を計算
     effectivemaxdamage_ = data_.attack.maxdamage * outputRate;
     // 現在の攻撃力を最大値以内に収める
@@ -123,15 +218,8 @@ void AttackRanged::UpdatePosition(const TuboEngine::Transform& transform) {
         // ビームがまだ発射されていない場合
         if (!isBeamActive_) {
 
-            // オブジェクトの位置を始点にする
-            beamStart_ = object_->GetPosition();
-
-            // Z方向前方へビームを伸ばす
-            beamEnd_ = {
-                beamStart_.x,
-                beamStart_.y,
-                beamStart_.z + beamLength_
-            };
+            // 撃つ位置から狙い（ボスのコア）へ
+            AimBeam();
 
             isBeamActive_ = true;
         }
@@ -179,6 +267,8 @@ bool AttackRanged::UpdateBeam(bool isRPressed) {
     if (beamFrames_ <= 0) {
         return false;
     }
+    // 撃っている間も、砲口と狙い（動くボスのコア）を追いかける
+    AimBeam();
     beamFrames_--;
     if (beamFrames_ <= 0) {
         // ビーム終了後、クールタイム開始
@@ -211,12 +301,40 @@ void AttackRanged::UpdateCharge(bool isRPressed) {
 }
 
 void AttackRanged::FireBeam() {
-    // ビームの始点
-    beamStart_ = object_->GetPosition();
-    // 仮にZ方向へ発射
-    beamEnd_ = { beamStart_.x, beamStart_.y, beamStart_.z + beamLength_ };
+    // 撃つ位置から狙い（ボスのコア）へ
+    AimBeam();
     // ビーム描画時間を設定
     beamFrames_ = data_.attack.activeframes;
+    // 新しい 1 発
+    hitThisShot_ = false;
+    // この 1 発の太さ：撃った瞬間の遠距離の出力で決まる
+    shotWidth_ = GetWidthForOutput(outputRate_);
+    beamTime_ = 0.0f;
+}
+
+// =============================================================================
+// 当たり判定：1 発で 1 回だけ当たる
+// =============================================================================
+bool AttackRanged::ConsumeHit() {
+    if (beamFrames_ <= 0 || hitThisShot_) {
+        return false;
+    }
+    hitThisShot_ = true;
+    return true;
+}
+
+// =============================================================================
+// ビームの始点・終点
+//   始点：撃つ位置（機体の砲口、無ければプレイヤーの位置）
+//   終点：狙い（SetTarget。ボスの背中のコア）。狙いが無いときは +Z 方向へ beamLength_
+// =============================================================================
+void AttackRanged::AimBeam() {
+    beamStart_ = origin_;
+    if (hasTarget_) {
+        beamEnd_ = target_;
+    } else {
+        beamEnd_ = { beamStart_.x, beamStart_.y, beamStart_.z + beamLength_ };
+    }
 }
 
 // =============================================================================
@@ -367,6 +485,28 @@ void AttackRanged::DrawImGui() {
 
         // 現在の攻撃力を更新
         data_.attack.damage = effectivemaxdamage_;
+    }
+
+    if (ImGui::TreeNode("ビームの見た目（太さ）")) {
+        ImGui::Text("今の出力 %.0f%% → 太さ %.2f m（撃っている今 %.2f m）", outputRate_ * 100.0f, GetWidthForOutput(outputRate_), GetBeamWidth());
+        ImGui::DragFloat("太さ（出力 0%）", &look_.minWidth, 0.01f, 0.0f, 5.0f);
+        ImGui::DragFloat("太さ（出力 100%）", &look_.maxWidth, 0.01f, 0.0f, 5.0f);
+        ImGui::DragFloat("ふくらむ時間", &look_.openTime, 0.005f, 0.0f, 1.0f);
+        ImGui::DragFloat("ふくらむ倍率", &look_.openOvershoot, 0.01f, 1.0f, 3.0f);
+        ImGui::SliderFloat("細くなって消える割合", &look_.closeRate, 0.0f, 1.0f);
+        ImGui::DragFloat("ゆらぎ", &look_.pulseAmount, 0.005f, 0.0f, 0.5f);
+        ImGui::DragFloat("ゆらぎの速さ", &look_.pulseSpeed, 0.5f, 0.0f, 100.0f);
+        ImGui::DragFloat("外側の光（倍率）", &look_.glowScale, 0.01f, 0.0f, 3.0f);
+        ImGui::DragFloat("中間の光（倍率）", &look_.midScale, 0.01f, 0.0f, 3.0f);
+        ImGui::DragFloat("芯（倍率）", &look_.coreScale, 0.01f, 0.0f, 3.0f);
+        ImGui::ColorEdit4("外側の色", &look_.glowColor.x);
+        ImGui::ColorEdit4("中間の色", &look_.midColor.x);
+        ImGui::ColorEdit4("芯の色", &look_.coreColor.x);
+        ImGui::DragFloat("砲口の光（倍率）", &look_.muzzleScale, 0.01f, 0.0f, 5.0f);
+        ImGui::DragFloat("終点の光（倍率）", &look_.endScale, 0.01f, 0.0f, 5.0f);
+        ImGui::DragFloat("ためている光（倍率）", &look_.chargeScale, 0.01f, 0.0f, 5.0f);
+        ImGui::Checkbox("線も出す（確認用）", &look_.drawLine);
+        ImGui::TreePop();
     }
 
 #endif

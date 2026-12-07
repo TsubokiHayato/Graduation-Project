@@ -121,6 +121,10 @@ private:
 	float energyChanged_ = 0.0f;
 	// シールドで防御：全方位爆撃をシールドだけで受けきった
 	bool shieldGuarded_ = false;
+	// 遠距離攻撃：ビームがボスに当たった
+	bool rangedHit_ = false;
+	// 弱点：ボスの硬直中に、背中のコアへビームが当たった
+	bool coreHitInRecovery_ = false;
 	// ボスが待機に戻ってから次の攻撃までの時間
 	float bossIdleTimer_ = 0.0f;
 

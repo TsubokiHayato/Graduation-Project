@@ -80,6 +80,13 @@ void EquipmentManager::Draw() {
 }
 
 // =========================================
+// 攻撃のエフェクト（遠距離ビームの光の帯）
+// =========================================
+void EquipmentManager::DrawEffects() {
+    attackranged_.DrawEffects();
+}
+
+// =========================================
 // ダメージ処理
 // =========================================
 void EquipmentManager::TakeDamage(float damage, PlayerHP& hp, PlayerState& state) {
