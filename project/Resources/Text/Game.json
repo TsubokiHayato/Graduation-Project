@@ -272,6 +272,33 @@
       "verticalAlign": 0
     },
     {
+      "anchor": 3,
+      "color": [
+        0.8,
+        0.8,
+        0.8,
+        1.0
+      ],
+      "font": "YasashisaGothicBold-V2",
+      "fontSize": 22.0,
+      "horizontalAlign": 2,
+      "margin": [
+        30.0,
+        24.0
+      ],
+      "name": "tutorial_skip",
+      "position": [
+        640.0,
+        360.0
+      ],
+      "relativeAnchor": 0,
+      "relativeGap": 8.0,
+      "relativeTo": "",
+      "scale": 1.0,
+      "text": "ESC でスキップ",
+      "verticalAlign": 0
+    },
+    {
       "anchor": 2,
       "color": [
         1.0,
@@ -675,6 +702,60 @@
       "scale": 1.0,
       "text": "Enter で戦闘へ",
       "verticalAlign": 0
+    },
+    {
+      "anchor": 0,
+      "color": [
+        1.0,
+        0.25,
+        0.18,
+        1.0
+      ],
+      "font": "Best10",
+      "fontSize": 110.0,
+      "horizontalAlign": 1,
+      "margin": [
+        0.0,
+        0.0
+      ],
+      "name": "defeat_title",
+      "position": [
+        640.0,
+        310.0
+      ],
+      "relativeAnchor": 0,
+      "relativeGap": 8.0,
+      "relativeTo": "",
+      "scale": 1.0,
+      "text": "DEFEATED",
+      "verticalAlign": 1
+    },
+    {
+      "anchor": 0,
+      "color": [
+        0.95,
+        0.9,
+        0.88,
+        1.0
+      ],
+      "font": "YasashisaGothicBold-V2",
+      "fontSize": 36.0,
+      "horizontalAlign": 1,
+      "margin": [
+        0.0,
+        0.0
+      ],
+      "name": "defeat_sub",
+      "position": [
+        640.0,
+        400.0
+      ],
+      "relativeAnchor": 0,
+      "relativeGap": 8.0,
+      "relativeTo": "",
+      "scale": 1.0,
+      "text": "機体大破",
+      "verticalAlign": 1
     }
   ]
 }

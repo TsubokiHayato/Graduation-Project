@@ -11,6 +11,8 @@ bool PlayerMech::Initialize(TuboEngine::Camera* camera) {
 	loaded_ = model_.Initialize("mech_player", camera);
 	hasLastPosition_ = false;
 	attacking_ = false;
+	defeated_ = false;
+	glowScale_ = 1.0f;
 	velocity_ = {0.0f, 0.0f, 0.0f};
 	return loaded_;
 }
@@ -32,7 +34,9 @@ void PlayerMech::Update(float deltaTime, const Math::Vector3& footPosition, floa
 	if (attacking_ && model_.IsFinished()) {
 		attacking_ = false;
 	}
-	if (!attacking_) {
+	if (defeated_) {
+		model_.SetSpeed(0.0f); // 倒された瞬間の姿勢で止める
+	} else if (!attacking_) {
 		const char* clip = SelectMoveClip(yaw);
 		model_.Play(clip, 0.2f, true);
 		const bool moving = std::string(clip) != "Idle";
@@ -41,11 +45,12 @@ void PlayerMech::Update(float deltaTime, const Math::Vector3& footPosition, floa
 
 	// ---- 発光の明るさ（出力配分 0〜100% に合わせる） ----
 	const float maxEnergy = energy.maxenergy > 0.0f ? energy.maxenergy : 100.0f;
-	auto glow = [&](float value) { return glowMin_ + (glowMax_ - glowMin_) * std::clamp(value / maxEnergy, 0.0f, 1.0f); };
+	auto glow = [&](float value) { return (glowMin_ + (glowMax_ - glowMin_) * std::clamp(value / maxEnergy, 0.0f, 1.0f)) * glowScale_; };
 	model_.SetMaterialBrightness("Glow_Shield", glow(energy.shield));
 	model_.SetMaterialBrightness("Glow_Near", glow(energy.fight));
 	model_.SetMaterialBrightness("Glow_Far", glow(energy.beam));
 	model_.SetMaterialBrightness("Glow_Booster", glow(energy.booster));
+	model_.SetMaterialBrightness("Glow_Visor", glowScale_); // 目（倒されると消える）
 
 	model_.SetPosition(footPosition);
 	model_.SetYaw(yaw);

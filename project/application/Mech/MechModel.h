@@ -42,6 +42,8 @@ public:
 	// ---- 置き方 ----
 	void SetPosition(const TuboEngine::Math::Vector3& position) { position_ = position; }
 	void SetYaw(float yaw) { yaw_ = yaw; }
+	// 前後の傾き（ラジアン。+ で前へ倒れる。足元を軸に回る）。倒されたときの演出用
+	void SetPitch(float pitch) { pitch_ = pitch; }
 	void SetScale(float scale) { scale_ = scale; }
 	const TuboEngine::Math::Vector3& GetPosition() const { return position_; }
 	void SetVisible(bool visible) { visible_ = visible; }
@@ -118,6 +120,7 @@ private:
 
 	TuboEngine::Math::Vector3 position_{0.0f, 0.0f, 0.0f};
 	float yaw_ = 0.0f;
+	float pitch_ = 0.0f;
 	float scale_ = 1.0f;
 	bool visible_ = true;
 	TuboEngine::Math::Vector4 tint_{1.0f, 1.0f, 1.0f, 1.0f};

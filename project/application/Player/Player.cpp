@@ -94,6 +94,12 @@ void Player::Update() {
         );
     }
 
+    // 倒されたら止まる（入力を受け付けず、移動・ダッシュもしない。HP ゲージだけ動かす）
+    if (data_.state == PlayerState::Dead) {
+        object_->Update();
+        return;
+    }
+
     // エネルギー配分の更新（スライダー接続中はスライダーの値を反映）
     energyoutput_->Update();
 
