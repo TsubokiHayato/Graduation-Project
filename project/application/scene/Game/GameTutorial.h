@@ -26,6 +26,8 @@ class Boss;
 //  ・当たったことは GameScene から教えてもらう（NotifyRangedHit / NotifyPlayerHit）。
 //  ・完了の表示中に決定（Enter / A / START）すると IsFinished() が true → GameScene が登場演出へ進める。
 //  ・Enter キーはどのステップでも「次へ」として使える（仮）。
+//  ・ESC キー（パッドは BACK）でチュートリアルを飛ばせる。IsFinished() が true になり、GameScene が登場演出へ進める
+//    （IsSkipped() で飛ばしたかどうかがわかる）。画面の右上に「ESC でスキップ」（tutorial_skip）を出す。
 //  ・文字は Resources/Text/Game.json の tutorial_label / step_<id>_title / step_<id>_body / hint / complete_*
 //    （TextManager の ImGui で位置・色・文言を調整して Save できる）。
 // =============================================================================
@@ -61,6 +63,8 @@ public:
 	bool IsActive() const { return active_; }
 	// 完了の表示中に決定した（GameScene が登場演出へ進める）
 	bool IsFinished() const { return active_ && finished_; }
+	// ESC で飛ばした
+	bool IsSkipped() const { return skipped_; }
 	int GetStep() const { return step_; }
 
 	// ImGui（GameScene の「Game」ウィンドウの中で呼ぶ）
@@ -89,6 +93,7 @@ private:
 
 	bool active_ = false;
 	bool finished_ = false;
+	bool skipped_ = false; // ESC で飛ばした
 	int step_ = kStepMove;
 	float stepTimer_ = 0.0f; // ステップが始まってからの時間（テキストのフェードイン用）
 
@@ -115,6 +120,7 @@ private:
 	std::array<TextRef, kStepCount> stepTitles_{};
 	std::array<TextRef, kStepCount> stepBodies_{};
 	TextRef label_;         // 「TUTORIAL」
+	TextRef skip_;          // 「ESC でスキップ」
 	TextRef hint_;          // 「Enter で次へ」
 	TextRef completeTitle_; // 完了
 	TextRef completeBody_;

@@ -210,7 +210,7 @@ void MechModel::Update(float deltaTime) {
 		Object3d* object = part.object.get();
 		object->SetLocalMatrix(nodeWorld_[part.node]);
 		object->SetPosition(position_);
-		object->SetRotation({0.0f, yaw_, 0.0f});
+		object->SetRotation({pitch_, yaw_, 0.0f});
 		object->SetScale({scale_, scale_, scale_});
 
 		float brightness = 1.0f;
@@ -240,7 +240,7 @@ Math::Vector3 MechModel::GetNodeWorldPosition(const std::string& nodeName) const
 		if (nodes_[i].name != nodeName) {
 			continue;
 		}
-		const Math::Matrix4x4 root = Math::MakeAffineMatrix(Math::Vector3{scale_, scale_, scale_}, Math::Vector3{0.0f, yaw_, 0.0f}, position_);
+		const Math::Matrix4x4 root = Math::MakeAffineMatrix(Math::Vector3{scale_, scale_, scale_}, Math::Vector3{pitch_, yaw_, 0.0f}, position_);
 		const Math::Matrix4x4 world = nodeWorld_[i] * root;
 		return {world.m[3][0], world.m[3][1], world.m[3][2]};
 	}

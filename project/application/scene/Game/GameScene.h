@@ -16,6 +16,7 @@
 #include "BossIntro.h"
 #include "GameTitle.h"
 #include "GameTutorial.h"
+#include "PlayerDefeat.h"
 #include <memory>
 
 // =============================================================================
@@ -33,11 +34,13 @@
 //                 （チュートリアルを OFF にしたときは、カメラが真上へ上がって、そのまま登場演出の C2 へ）
 //   - チュートリアル: シーンは切り替えず、このステージのまま TutorialScene と同じステップを行う。
 //                 ボスはゆっくり・倒れない、自機も倒れない。完了して決定 → 暗転して、元の位置に戻って登場演出へ
+//                 ESC（パッドは BACK）でいつでも飛ばせる（同じく暗転して登場演出へ）
 //   - 登場演出  : 演出中は自機の操作とボスの攻撃を止め、終わってから少し待ってボスが攻撃を始める
 //   - 配分リング: 決定でフェードアウトし、演出中は出さない。操作を始めたらフェードインする
 //  ImGui の「Game」ウィンドウでタイトル・演出の ON/OFF・やり直しができる。
 //
 //  ゲームループ: 自機の HP が 0 → 敗北 / ボス撃破 → 勝利 で ResultScene へ進み、そこからこのシーン（タイトル）へ戻る。
+//  敗北のときは、その場で止まって倒された演出（PlayerDefeat：爆発・崩れ落ちる・DEFEATED）を見せてから進む。
 //  確認用に ImGui の「Game」ウィンドウでループを OFF にでき、OFF の間は勝敗が付いてもステージに残る
 //  （設定は Resources/GameLoop.json に保存。ImGui の無い Release ビルドでは常に ON）。
 // =============================================================================
@@ -89,6 +92,10 @@ private:
 	// ---- ゲームループ ----
 	// 勝敗を確認し、付いていれば終了処理を始める（ループ OFF のときは何もしない）
 	void CheckGameEnd();
+	// 自機が倒された瞬間：その場で止めて、倒された演出（PlayerDefeat）を始める
+	void StartDefeat();
+	// 倒された演出をやめて、自機の見た目・時間の速さを元に戻す
+	void ResetDefeat();
 	// 勝敗を確定して、少し待ってからフェードアウト → ResultScene へ進む
 	void FinishGame(ResultScene::Outcome outcome);
 	// 終了待ち → フェードアウト → シーン切り替え
@@ -130,6 +137,9 @@ private:
 
 	// ---- チュートリアル（このシーンの中）----
 	GameTutorial tutorial_;
+
+	// ---- 自機が倒されたときの演出（止まる → 爆発・崩れ落ちる → DEFEATED → リザルト）----
+	PlayerDefeat defeat_;
 	float tutorialBossSpeed_ = 0.6f; // チュートリアル中のボスの速さの倍率
 	FadeAction fadeAction_ = FadeAction::None; // 暗転したら行う切り替え
 	TuboEngine::Math::Vector3 playerStartPos_ = {0.0f, 0.0f, 0.0f}; // 自機の最初の位置（登場演出の前に戻す）

@@ -176,6 +176,9 @@ void GameScene::Initialize() {
 	TextManager::GetInstance()->LoadTextLayout(kTextLayoutPath);
 	title_.Initialize(camera_.get(), boss_.get());
 	tutorial_.Initialize(player_.get(), boss_.get()); // 文字（Game.json の tutorial_label など）は始まるまで隠しておく
+	// 倒されたときの演出（文字は Game.json の defeat_*。倒されるまで隠しておく）
+	TuboEngine::Time::SetTimeScale(1.0f);
+	defeat_.Initialize(camera_->GetCamera());
 	waitingBossStart_ = false;
 	fadeAction_ = FadeAction::None;
 	// BGM はシーンに入った時点（タイトル画面）から流し、チュートリアル・戦闘まで途切れずに鳴らす
@@ -214,6 +217,7 @@ void GameScene::ApplyLight() {
 // =============================================================================
 void GameScene::EnterTitle() {
 	EndTutorial();
+	ResetDefeat();
 	fadeAction_ = FadeAction::None;
 	flow_ = Flow::Title;
 	boss_->ResetHp();
@@ -333,6 +337,7 @@ void GameScene::EndTutorial() {
 }
 
 void GameScene::ResetPlayer() {
+	ResetDefeat();
 	player_->GetPlayerObject()->SetPosition(playerStartPos_);
 	player_->GetPlayerObject()->Update();
 	player_->GetHP()->ResetHP(player_->GetState());
@@ -391,7 +396,7 @@ void GameScene::Update() {
 	// ---- チュートリアル（ステップの進行・ボスへの指示・文字）。ボスの Update より前 ----
 	tutorial_.Update(dt, flow_ == Flow::Tutorial && !fading);
 	if (flow_ == Flow::Tutorial && tutorial_.IsFinished() && !fading) {
-		// 完了して決定：暗転して、自機を元の位置に戻してから登場演出へ（UpdateGameEnd）
+		// 完了して決定、または ESC で飛ばした：暗転して、自機を元の位置に戻してから登場演出へ（UpdateGameEnd）
 		BeginFadeAction(FadeAction::ToIntro);
 	}
 
@@ -414,24 +419,35 @@ void GameScene::Update() {
 	}
 
 	// ---- プレイヤー（WASD・矢印キーで移動 / Space ダッシュ）。タイトル・演出中は操作させない ----
-	if (!controlLocked) {
+	//   倒された後も呼ぶ（Player::Update は倒されている間、入力・移動をせず HP ゲージだけ動かす）
+	const bool defeated = defeat_.IsActive();
+	if (!controlLocked || defeated) {
 		player_->Update();
 	}
 	ClampPlayerToStage();
 
-	// ブースター：出力はエネルギー配分、ダッシュ開始の瞬間にバースト
-	booster_->Update(player_->GetEnergyOutput()->GetBoosterOutputRate(), player_->GetMovement()->IsDashing());
+	// ブースター：出力はエネルギー配分、ダッシュ開始の瞬間にバースト。倒されたら噴射を止める
+	if (defeated) {
+		booster_->Update(0.0f, false);
+	} else {
+		booster_->Update(player_->GetEnergyOutput()->GetBoosterOutputRate(), player_->GetMovement()->IsDashing());
+	}
 	// プレイヤー本体を移動方向に向ける（ノズルが常に背中側に来るように）
 	Object3d* playerObject = player_->GetPlayerObject();
 	Math::Vector3 playerRotate = playerObject->GetRotation();
 	playerRotate.y = booster_->GetYaw();
+	playerRotate.x = defeat_.GetFallPitch(); // 倒されたら前へ崩れ落ちる（機体モデルが無いときの block 用）
 	playerObject->SetRotation(playerRotate);
 	playerObject->Update();
 
-	// プレイヤー機の見た目（足元の位置と向き、出力配分で発光の強さを変える）
+	// プレイヤー機の見た目（足元の位置と向き、出力配分で発光の強さを変える）。倒されたら止まって崩れ落ちる
 	{
 		Math::Vector3 foot = playerObject->GetPosition();
-		foot.y -= kPlayerHalfHeight;
+		foot.y -= kPlayerHalfHeight + defeat_.GetSink();
+		playerMech_.SetDefeated(defeated);
+		playerMech_.SetGlowScale(defeat_.GetGlowScale());
+		playerMech_.GetModel().SetPitch(defeat_.GetFallPitch());
+		playerMech_.GetModel().SetTint(defeat_.GetTint());
 		playerMech_.Update(dt, foot, playerRotate.y, player_->GetEnergyOutput()->GetEnergyData(), player_->GetMovement()->IsDashing());
 	}
 
@@ -453,20 +469,32 @@ void GameScene::Update() {
 		}
 	}
 	// シールドはプレイヤーの位置が決まった後に追従させる。耐久値はシールド配分で決まる
-	EquipmentManager::GetInstance()->Update(energyData, playerTransform);
+	// 倒されたら装備は止める（撃てない。シールド・ビームも消す）
+	if (!defeated) {
+		EquipmentManager::GetInstance()->Update(energyData, playerTransform);
+	}
 
 	// ---- ボス ----
 	Math::Vector3 playerFoot = playerObject->GetPosition();
 	playerFoot.y = kGroundHeight;
 	boss_->SetStageRadius(stageRadius_);
 	boss_->SetTarget(playerFoot, playerRadius_);
-	if (player_->GetState() == PlayerState::Alive) {
-		boss_->Update(dt); // 攻撃範囲のラインもここで描かれる
+	// 自機が倒された後も、ボスは動かし続ける（StartDefeat で新しい攻撃は出さないようにしている）
+	boss_->Update(dt); // 攻撃範囲のラインもここで描かれる
+
+	// ---- 自機が倒された瞬間（ボスの攻撃が当たって HP が 0 になった）----
+	if (!defeat_.IsActive() && player_->GetState() == PlayerState::Dead && flow_ != Flow::Tutorial) {
+		StartDefeat();
+	} else if (defeat_.IsActive() && player_->GetState() == PlayerState::Alive) {
+		// ImGui の Reset HP などで生き返った（ループ OFF の確認用）
+		ResetDefeat();
+		boss_->SetAutoAttack(flow_ == Flow::Battle);
 	}
+	defeat_.Update(TuboEngine::Time::UnscaledDeltaTime(), dt);
 
 	// ---- 遠距離ビームの当たり判定（ボスの胴体・背中のコア）----
 	//   正面から撃つと胴体の装甲で弾かれ（効かない）、背後から撃つとコアに当たる（効く・のけぞる）。1 発で 1 回だけ
-	if (AttackRanged* ranged = EquipmentManager::GetInstance()->GetAttackRanged(); ranged->IsBeamActive()) {
+	if (AttackRanged* ranged = EquipmentManager::GetInstance()->GetAttackRanged(); ranged->IsBeamActive() && !defeat_.IsActive()) {
 		const Math::Vector3 start = ranged->GetBeamStart();
 		const Math::Vector3 end = ranged->GetBeamEnd();
 		const Boss::RayHit hit = boss_->RaycastHurt(start, end);
@@ -491,7 +519,7 @@ void GameScene::Update() {
 	UpdateWarning(dt);
 
 	// ---- レティクル（カメラ更新後の行列で画面座標に直す） ----
-	UpdateReticle(dt, controlLocked);
+	UpdateReticle(dt, controlLocked || defeat_.IsActive()); // 倒されたら配分リング・HP ゲージは消す
 
 	terrain_->Update();
 	for (const auto& pillar : pillars_)
@@ -555,6 +583,29 @@ void GameScene::UpdateReticle(float dt, bool controlLocked) {
 // =============================================================================
 //  ゲームループ
 // =============================================================================
+void GameScene::StartDefeat() {
+	// その場で止める：ボスは新しい攻撃を出さない（出している攻撃は最後まで。自機はもう当たらない）
+	boss_->SetAutoAttack(false);
+	waitingBossStart_ = false;
+	// シールド・ビームは消す（装備の Update・描画も止める）
+	EquipmentManager::GetInstance()->GetShield()->SetHold(true);
+	Math::Vector3 foot = player_->GetPlayerObject()->GetPosition();
+	foot.y = kGroundHeight;
+	defeat_.Start(foot);
+	camera_->Shake(defeat_.GetParams().shake);
+}
+
+void GameScene::ResetDefeat() {
+	defeat_.Reset();
+	playerMech_.SetDefeated(false);
+	playerMech_.SetGlowScale(1.0f);
+	playerMech_.GetModel().SetPitch(0.0f);
+	playerMech_.GetModel().SetTint({1.0f, 1.0f, 1.0f, 1.0f});
+	Math::Vector3 rotate = player_->GetPlayerObject()->GetRotation();
+	rotate.x = 0.0f;
+	player_->GetPlayerObject()->SetRotation(rotate);
+}
+
 void GameScene::CheckGameEnd() {
 	// チュートリアル中は勝敗を付けない（自機もボスも倒れないようにしてある）
 	if (isFinishing_ || !sLoopEnabled_ || flow_ == Flow::Tutorial) {
@@ -604,7 +655,10 @@ void GameScene::UpdateGameEnd(float dt) {
 		return;
 	}
 	finishTimer_ += dt;
-	if (!fadeStarted_ && finishTimer_ >= finishDelaySec_) {
+	// 負け：倒された演出（DEFEATED）を見せきってから。演出中はスローになるので実時間で待つ（PlayerDefeat）
+	const bool readyToFade = (outcome_ == ResultScene::Outcome::Lose && defeat_.IsActive()) ? defeat_.IsReadyForResult()
+	                                                                                        : finishTimer_ >= finishDelaySec_;
+	if (!fadeStarted_ && readyToFade) {
 		fadeScreen_->FadeOut();
 		fadeStarted_ = true;
 	}
@@ -705,7 +759,9 @@ void GameScene::Object3DDraw() {
 		player_->Draw();
 		booster_->Draw(); // コーンのノズル（モデルには噴射口が付いているので、読めたときは描かない）
 	}
-	EquipmentManager::GetInstance()->Draw(); // シールド（プレイヤーを包むので後に描く）
+	if (!defeat_.IsActive()) {
+		EquipmentManager::GetInstance()->Draw(); // シールド（プレイヤーを包むので後に描く）。倒されたら消す
+	}
 }
 
 void GameScene::SpriteDraw() {
@@ -716,6 +772,7 @@ void GameScene::SpriteDraw() {
 		boss_->DrawUI();
 		player_->DrawUI();
 	}
+	defeat_.DrawScreen(); // 倒されたときの赤い光・暗くなる画面（DEFEATED の文字より奥）
 	TextManager::GetInstance()->DrawAll();
 	fadeScreen_->Draw(); // 一番手前
 }
@@ -723,7 +780,10 @@ void GameScene::SpriteDraw() {
 void GameScene::ParticleDraw() {
 	boss_->DrawEffects(); // ボスの攻撃のエフェクト（危険範囲・ビーム・弾など）
 	booster_->DrawParticles();
-	EquipmentManager::GetInstance()->DrawEffects(); // 遠距離ビーム（光の帯）
+	if (!defeat_.IsActive()) {
+		EquipmentManager::GetInstance()->DrawEffects(); // 遠距離ビーム（光の帯）
+	}
+	defeat_.DrawEffects(); // 倒されたときの爆発・火花
 }
 
 // =============================================================================
@@ -829,6 +889,17 @@ void GameScene::ImGuiDraw() {
 			tutorial_.DrawImGui();
 		}
 
+		if (ImGui::CollapsingHeader("Defeat (倒されたとき)")) {
+			ImGui::BeginDisabled(defeat_.IsActive() || flow_ != Flow::Battle);
+			if (ImGui::Button("自機を倒して試す")) {
+				player_->TakeDamage(player_->GetHP()->GetCurrentHP());
+			}
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::TextDisabled("（戦闘中のみ。ループ OFF なら Player の Reset HP で戻せる）");
+			defeat_.DrawImGui();
+		}
+
 		if (ImGui::CollapsingHeader("Boss Intro (登場演出)", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::Checkbox("シーン開始時に再生（タイトルを出さないとき）", &sIntroEnabled_);
 			if (ImGui::Button("最初から再生")) {
@@ -901,6 +972,9 @@ void GameScene::ImGuiDraw() {
 //  Finalize
 // =============================================================================
 void GameScene::Finalize() {
+	// 倒された演出のスローを残さない（時間の速さは全シーンで共有）
+	defeat_.Reset();
+	TuboEngine::Time::SetTimeScale(1.0f);
 	// 平行光源は全シーンで共有なので、エンジンの初期値（真下・強さ 1）へ戻しておく
 	terrain_->SetLightDirection({0.0f, -1.0f, 0.0f});
 	terrain_->SetLightIntensity(1.0f);

@@ -40,6 +40,19 @@ bool TriggerDecide() {
 	}
 	return decide;
 }
+
+// スキップ入力（ESC / パッドの BACK）のトリガー
+bool TriggerSkip() {
+	Input* in = Input::GetInstance();
+	if (in->TriggerKey(DIK_ESCAPE)) {
+		return true;
+	}
+	XINPUT_STATE cur{}, prev{};
+	if (in->GetJoystickState(0, cur) && in->GetJoystickStatePrevious(0, prev)) {
+		return (cur.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) && !(prev.Gamepad.wButtons & XINPUT_GAMEPAD_BACK);
+	}
+	return false;
+}
 } // namespace
 
 // =============================================================================
@@ -58,12 +71,14 @@ void GameTutorial::Initialize(Player* player, Boss* boss) {
 void GameTutorial::Start() {
 	active_ = true;
 	finished_ = false;
+	skipped_ = false;
 	EnterStep(kStepMove);
 }
 
 void GameTutorial::Stop() {
 	active_ = false;
 	finished_ = false;
+	skipped_ = false;
 	UpdateTextVisual();
 }
 
@@ -82,6 +97,11 @@ void GameTutorial::Update(float deltaTime, bool acceptInput) {
 	stepTimer_ += deltaTime;
 	UpdateBossForStep(deltaTime);
 
+	if (acceptInput && !finished_ && TriggerSkip()) {
+		// ESC でチュートリアルを飛ばす → 登場演出へ（GameScene が見る）
+		finished_ = true;
+		skipped_ = true;
+	}
 	if (acceptInput && !finished_) {
 		UpdateStepProgress();
 		if (step_ < kStepCount) {
@@ -225,6 +245,7 @@ void GameTutorial::RefreshTextRefs() {
 		stepBodies_[i] = fetch(std::string("step_") + kStepIds[i] + "_body");
 	}
 	label_ = fetch("tutorial_label");
+	skip_ = fetch("tutorial_skip");
 	hint_ = fetch("hint");
 	completeTitle_ = fetch("complete_title");
 	completeBody_ = fetch("complete_body");
@@ -251,6 +272,8 @@ void GameTutorial::UpdateTextVisual() {
 		show(stepBodies_[i], active_ && i == step_, fade);
 	}
 	show(label_, active_ && !complete, 1.0f);
+	// 「ESC でスキップ」：チュートリアル中はずっと出す（完了の表示中・飛ばした後は消す）
+	show(skip_, active_ && !complete && !finished_, 1.0f);
 	// 「Enter で次へ」は判定がまだ無いステップだけ、ゆっくり明滅させて出す
 	show(hint_, active_ && !complete && !HasRealCheck(step_), 0.55f + 0.45f * std::sin(stepTimer_ * 3.0f));
 	show(completeTitle_, active_ && complete, fade);

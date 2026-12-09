@@ -36,6 +36,11 @@ public:
 	void PlayAttackNear();
 	void PlayAttackFar();
 
+	// 倒された：アニメーションをその場の姿勢で止める（傾き・色は GetModel() の SetPitch / SetTint で GameScene が入れる）
+	void SetDefeated(bool defeated) { defeated_ = defeated; }
+	// 発光の明るさに掛ける倍率（倒されたときにちらついて消える。通常は 1）
+	void SetGlowScale(float scale) { glowScale_ = scale; }
+
 	bool IsLoaded() const { return loaded_; }
 	MechModel& GetModel() { return model_; }
 
@@ -50,6 +55,8 @@ private:
 	TuboEngine::Math::Vector3 velocity_{0.0f, 0.0f, 0.0f}; // なめらかにした移動の速さ（m/秒）
 	bool hasLastPosition_ = false;
 	bool attacking_ = false; // 攻撃のアニメーションを再生中
+	bool defeated_ = false;  // 倒された（アニメーションを止める）
+	float glowScale_ = 1.0f; // 発光の倍率
 
 	// 調整値
 	float moveThreshold_ = 1.0f;   // これより遅ければ止まっている（m/秒）
